@@ -3,6 +3,7 @@
 [![Hosted on Vercel](https://img.shields.io/badge/Hosted%20on-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://orvix-theta-nine.vercel.app/)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=nextdotjs&logoColor=white)](https://nextjs.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth%20%26%20DB-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg?style=for-the-badge)](LICENSE)
 
 **Live Demo (Hosted on Vercel):** **[https://orvix-theta-nine.vercel.app](https://orvix-theta-nine.vercel.app/)**  
 **AniOrvix (Anime Hub):** **[https://orvix-theta-nine.vercel.app/anime](https://orvix-theta-nine.vercel.app/anime)**
@@ -74,6 +75,10 @@ Hosted on **[Vercel](https://orvix-theta-nine.vercel.app/)** (`https://orvix-the
 - `npm run build` — production build
 - `npm run start` — start production server
 - `npm run lint` — ESLint
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
 
 ## Legal
 
