@@ -2,6 +2,20 @@
 
 A sleek dark cinema platform for discovering and watching **movies, TV series, anime, and manga** — **created by Shhrey**. Built with Next.js 16 (App Router), Tailwind CSS v4, Framer Motion, TMDB/JustWatch, AniList, TVmaze, and Supabase.
 
+## Screenshots
+
+![Orvix Hero Stage & Deck](public/screenshots/hero.jpg)
+
+| Popular Expanding Accordion | Browse by Platform & Trending |
+| :---: | :---: |
+| ![Popular Accordion](public/screenshots/popular-accordion.jpg) | ![Browse by Platform & Trending](public/screenshots/platforms-trending.jpg) |
+
+| Can't Decide? Roulette Picker | AniOrvix Popular Anime & Featured Studios |
+| :---: | :---: |
+| ![Can't Decide Roulette](public/screenshots/cant-decide.jpg) | ![Popular Anime & Featured Studios](public/screenshots/anime-studios.jpg) |
+
+![Orvix Footer](public/screenshots/footer.jpg)
+
 ## Highlights
 
 - **Orvix & AniOrvix dual experience**
