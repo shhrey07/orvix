@@ -75,7 +75,18 @@ export function Footer() {
           </p>
           <p className="flex items-center gap-2">
             <span className="inline-block w-1.5 h-1.5 rounded-full bg-white" />
-            Next.js · TMDB · Supabase
+            Next.js · TMDB · Supabase ·{" "}
+            <a
+              href="https://vercel.com"
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-white/90 hover:text-white transition-colors"
+            >
+              <svg width="11" height="10" viewBox="0 0 76 65" fill="currentColor" aria-hidden="true">
+                <path d="M37.5274 0L75.0548 65H0L37.5274 0Z" />
+              </svg>
+              Hosted on Vercel
+            </a>
           </p>
         </div>
       </div>
