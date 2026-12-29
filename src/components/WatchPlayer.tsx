@@ -1,0 +1,422 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import {
+  ArrowLeft,
+  Server,
+  Play,
+  Loader2,
+  RefreshCw,
+  Maximize2,
+  ShieldCheck,
+  ChevronDown,
+  RotateCcw,
+} from "lucide-react";
+import type { MediaDetail, SeasonDetail } from "@/types/tmdb";
+import { getServers } from "@/lib/streams/servers";
+import { getTitle, getYear, IMG } from "@/lib/tmdb/config";
+import { cn } from "@/lib/utils";
+import {
+  clearProgressEverywhere,
+  formatClock,
+  getLocalProgressFor,
+  persistProgress,
+} from "@/lib/progress/local";
+
+export function WatchPlayer({
+  detail,
+  type,
+  initialSeason,
+  initialSeasonNumber,
+  initialEpisodeNumber,
+  initialLang,
+  initialResume = 0,
+  autoResume = false,
+}: {
+  detail: MediaDetail;
+  type: "movie" | "tv";
+  initialSeason: SeasonDetail | null;
+  initialSeasonNumber?: number;
+  initialEpisodeNumber?: number;
+  initialLang?: string;
+  initialResume?: number;
+  autoResume?: boolean;
+}) {
+  const servers = getServers();
+  const trailerKey =
+    detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))?.key ||
+    detail.videos?.results?.find((v) => v.site === "YouTube")?.key;
+
+  const availableServers = servers.filter((s) =>
+    s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: initialLang })
+  );
+
+  const [serverIdx, setServerIdx] = useState(0);
+  const [seasonNum, setSeasonNum] = useState(initialSeasonNumber || initialSeason?.season_number || 1);
+  const [season, setSeason] = useState<SeasonDetail | null>(initialSeason);
+  const [episodeNum, setEpisodeNum] = useState(initialEpisodeNumber || initialSeason?.episodes?.[0]?.episode_number || 1);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [showEpisodes, setShowEpisodes] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [resumeAt, setResumeAt] = useState(Math.max(0, Math.floor(initialResume)));
+
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
+  const seekTarget = useRef<number>(Math.max(0, Math.floor(initialResume)));
+  const seekSent = useRef(false);
+  const positionRef = useRef(0);
+  const lastSave = useRef(0);
+  const lastSavedPos = useRef(0);
+  const autoStarted = useRef(false);
+
+  const active = availableServers[serverIdx] || availableServers[0];
+  const src =
+    active?.build({
+      type,
+      id: detail.id,
+      season: seasonNum,
+      episode: episodeNum,
+      trailerKey,
+      lang: initialLang,
+    }) || "";
+  const loadKey = `${src}-${reloadKey}`;
+  const title = getTitle(detail);
+  const backdrop = IMG.backdrop(detail.backdrop_path, "w1280");
+
+  const goFullscreen = () => {
+    try {
+      const el = wrapRef.current;
+      if (el && !document.fullscreenElement) void el.requestFullscreen?.().catch(() => {});
+    } catch {
+      /* browser policy */
+    }
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { source: "bingeapi_player_command", command: "fullscreen" },
+        "*"
+      );
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const sendSeek = () => {
+    const target = seekTarget.current;
+    if (target <= 0 || !iframeRef.current?.contentWindow || seekSent.current) return;
+    seekSent.current = true;
+    try {
+      iframeRef.current.contentWindow.postMessage(
+        { source: "bingeapi_player_command", command: "seek", value: target },
+        "*"
+      );
+      iframeRef.current.contentWindow.postMessage(
+        { type: "embedheaven:seek", timestamp: target },
+        "*"
+      );
+    } catch {
+      /* cross-origin */
+    }
+  };
+
+  const commit = (position: number, duration: number, force = false) => {
+    if (duration <= 0 || position < 0 || active?.id === "trailer") return;
+    const percent = (position / duration) * 100;
+    if (percent >= 98) {
+      clearProgressEverywhere(type, detail.id);
+      setResumeAt(0);
+      seekTarget.current = 0;
+      return;
+    }
+    if (percent < 1) return;
+    const now = Date.now();
+    if (!force && (now - lastSave.current < 8000 || Math.abs(position - lastSavedPos.current) < 5)) return;
+    lastSave.current = now;
+    lastSavedPos.current = position;
+    void persistProgress({
+      media_type: type,
+      media_id: detail.id,
+      title,
+      poster_path: detail.poster_path,
+      backdrop_path: detail.backdrop_path,
+      vote_average: detail.vote_average,
+      year: getYear(detail),
+      season: type === "tv" ? seasonNum : undefined,
+      episode: type === "tv" ? episodeNum : undefined,
+      position: Math.floor(position),
+      duration: Math.floor(duration),
+      percent: Math.min(100, Math.round(percent)),
+    });
+  };
+
+  const restorePosition = () => {
+    const saved = getLocalProgressFor(type, detail.id);
+    const matchesEpisode = type !== "tv" || (saved?.season === seasonNum && saved?.episode === episodeNum);
+    if (initialResume > 0) {
+      setResumeAt(Math.floor(initialResume));
+      seekTarget.current = Math.floor(initialResume);
+    } else if (saved && matchesEpisode && saved.position > 0) {
+      setResumeAt(saved.position);
+      seekTarget.current = saved.position;
+    }
+  };
+
+  useEffect(() => {
+    restorePosition();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!isStarting) return;
+    const t = setTimeout(() => setIsStarting(false), 3500);
+    return () => clearTimeout(t);
+  }, [isStarting, loadKey]);
+
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      const d = e.data;
+      if (!d || typeof d !== "object") return;
+      const pos = typeof d.currentTime === "number" ? d.currentTime : typeof d.position === "number" ? d.position : null;
+      const dur = typeof d.duration === "number" ? d.duration : null;
+      if (pos !== null && dur !== null && dur > 0) {
+        positionRef.current = pos;
+        commit(pos, dur);
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [type, detail.id, seasonNum, episodeNum, active?.id]);
+
+  const startPlayback = (opts: { server?: number; season?: number; episode?: number; fromStart?: boolean } = {}) => {
+    if (opts.fromStart) {
+      setResumeAt(0);
+      seekTarget.current = 0;
+      positionRef.current = 0;
+      seekSent.current = false;
+      clearProgressEverywhere(type, detail.id);
+    }
+    if (opts.server !== undefined) setServerIdx(opts.server);
+    if (opts.season !== undefined) setSeasonNum(opts.season);
+    if (opts.episode !== undefined) setEpisodeNum(opts.episode);
+    seekSent.current = false;
+    setStarted(true);
+    setIsStarting(true);
+    wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  useEffect(() => {
+    if (!autoResume || autoStarted.current) return;
+    autoStarted.current = true;
+    startPlayback();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoResume]);
+
+  const nextServer = () => {
+    if (availableServers.length < 2) return;
+    startPlayback({ server: (serverIdx + 1) % availableServers.length });
+  };
+
+  const loadSeason = async (num: number) => {
+    setSeasonNum(num);
+    try {
+      const res = await fetch(`/api/season?id=${detail.id}&season=${num}`);
+      if (res.ok) {
+        const data = (await res.json()) as SeasonDetail;
+        setSeason(data);
+        const firstEp = data.episodes?.[0]?.episode_number || 1;
+        startPlayback({ season: num, episode: firstEp });
+      }
+    } catch {
+      startPlayback({ season: num, episode: 1 });
+    }
+  };
+
+  const seasons = (detail.seasons || []).filter((s) => s.season_number > 0);
+  const episodes = season?.episodes || [];
+
+  return (
+    <div className="min-h-screen pt-24 pb-16">
+      <div className="container-shell space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link
+              href={`/${type}/${detail.id}`}
+              className="btn round"
+              aria-label="Back to details"
+            >
+              <ArrowLeft size={18} />
+            </Link>
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
+                {title}
+              </h1>
+              <p className="text-xs text-[#8f8f98]">
+                {getYear(detail) || "—"} · {type === "tv" ? `Season ${seasonNum} · Episode ${episodeNum}` : "Movie"}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {availableServers.length > 1 && (
+              <button onClick={nextServer} className="btn">
+                <RefreshCw size={15} /> Switch Server
+              </button>
+            )}
+            <button onClick={goFullscreen} className="btn round" aria-label="Fullscreen">
+              <Maximize2 size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div
+          ref={wrapRef}
+          className="relative aspect-video w-full overflow-hidden rounded-2xl bg-[#0a0a0c] border border-white/10 shadow-[0_24px_80px_rgba(0,0,0,0.65)]"
+        >
+          {!started ? (
+            <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center">
+              {backdrop && (
+                <Image
+                  src={backdrop}
+                  alt=""
+                  fill
+                  className="object-cover opacity-40"
+                  sizes="100vw"
+                />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-[#060607] via-[#060607]/60 to-[#060607]/40" />
+              <div className="relative z-10 flex flex-col items-center gap-4 max-w-md">
+                <button
+                  onClick={() => startPlayback()}
+                  className="btn primary h-14 px-8 text-base"
+                >
+                  <Play size={18} className="fill-current" />
+                  {resumeAt > 0 ? `Resume from ${formatClock(resumeAt)}` : "Play Now"}
+                </button>
+                {resumeAt > 0 && (
+                  <button
+                    onClick={() => startPlayback({ fromStart: true })}
+                    className="btn text-xs h-9 px-4"
+                  >
+                    <RotateCcw size={14} /> Start from beginning
+                  </button>
+                )}
+                <p className="text-xs text-[#8f8f98] flex items-center gap-1.5">
+                  <ShieldCheck size={14} /> Source: {active?.name || "Default"}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <iframe
+                key={loadKey}
+                ref={iframeRef}
+                src={src}
+                className="w-full h-full border-0"
+                allowFullScreen
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                onLoad={() => {
+                  setIsStarting(false);
+                  sendSeek();
+                }}
+              />
+              {isStarting && (
+                <div className="absolute inset-0 flex items-center justify-center bg-[#060607]/80 backdrop-blur-sm pointer-events-none">
+                  <div className="flex items-center gap-3 text-sm font-medium text-white">
+                    <Loader2 size={18} className="animate-spin" />
+                    Loading stream...
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+
+        {/* Server selector */}
+        <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[#111113] border border-white/10">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8f8f98]">
+            <Server size={14} /> Servers
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {availableServers.map((s, i) => (
+              <button
+                key={s.id}
+                onClick={() => startPlayback({ server: i })}
+                className={cn(
+                  "px-4 py-2 rounded-full text-xs font-semibold transition-all",
+                  i === serverIdx
+                    ? "bg-white text-black"
+                    : "bg-white/[0.06] text-[#d2d2d7] hover:bg-white/[0.12] hover:text-white"
+                )}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Episodes selector for TV */}
+        {type === "tv" && (seasons.length > 0 || episodes.length > 0) && (
+          <div className="rounded-2xl bg-[#111113] border border-white/10 p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 overflow-x-auto hide-scrollbar">
+                {seasons.map((s) => (
+                  <button
+                    key={s.season_number}
+                    onClick={() => loadSeason(s.season_number)}
+                    className={cn(
+                      "px-4 py-2 rounded-full text-xs font-semibold whitespace-nowrap transition-all",
+                      s.season_number === seasonNum
+                        ? "bg-white text-black"
+                        : "bg-white/[0.05] text-[#d2d2d7] hover:bg-white/[0.1]"
+                    )}
+                  >
+                    Season {s.season_number}
+                  </button>
+                ))}
+              </div>
+              <button
+                onClick={() => setShowEpisodes((v) => !v)}
+                className="btn h-9 px-4 text-xs"
+              >
+                Episodes ({episodes.length})
+                <ChevronDown size={14} className={cn("transition-transform", showEpisodes && "rotate-180")} />
+              </button>
+            </div>
+
+            {episodes.length > 0 && (
+              <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3", !showEpisodes && "max-h-[340px] overflow-y-auto pr-1")}>
+                {episodes.map((ep) => {
+                  const isCurrent = ep.episode_number === episodeNum;
+                  const still = IMG.backdrop(ep.still_path, "w780");
+                  return (
+                    <button
+                      key={ep.id}
+                      onClick={() => startPlayback({ episode: ep.episode_number })}
+                      className={cn(
+                        "flex items-center gap-3 p-2.5 rounded-xl border text-left transition-all",
+                        isCurrent
+                          ? "bg-white/10 border-white/40"
+                          : "bg-white/[0.02] border-white/5 hover:bg-white/[0.06] hover:border-white/15"
+                      )}
+                    >
+                      <div className="relative w-24 aspect-video rounded-lg overflow-hidden bg-[#1a1a1d] shrink-0">
+                        {still && <Image src={still} alt="" fill className="object-cover" sizes="120px" />}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[11px] font-bold text-[#8f8f98]">EP {ep.episode_number}</p>
+                        <p className="text-xs font-semibold text-white line-clamp-1">{ep.name}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

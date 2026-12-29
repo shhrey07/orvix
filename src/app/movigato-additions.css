@@ -1,0 +1,282 @@
+/* ===== MOVIGATO EXACT REPLICA STYLES ===== */
+
+/* Hero section - MoviGato style */
+.hero {
+  position: relative;
+  height: 100svh;
+  min-height: 600px;
+  max-height: 1200px;
+  overflow: clip;
+  background: var(--bg);
+}
+
+.hero .stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.hero .stage .still {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+}
+
+.hero .shade {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: 
+    linear-gradient(to top, var(--bg) 1%, rgba(6,6,7,0.78) 17%, rgba(6,6,7,0.2) 42%, transparent 60%),
+    linear-gradient(to right, rgba(6,6,7,0.8), rgba(6,6,7,0.38) 34%, transparent 60%),
+    linear-gradient(rgba(6,6,7,0.5), transparent 16%);
+}
+
+.hero .copy {
+  position: absolute;
+  left: var(--pad);
+  bottom: clamp(96px, 15vh, 170px);
+  width: min(540px, calc(100% - 2*var(--pad)));
+  display: grid;
+  z-index: 2;
+}
+
+/* MoviGato slide animation */
+.slide {
+  grid-area: 1/1;
+  align-self: end;
+  visibility: hidden;
+  transition: visibility 0s 0.35s;
+}
+
+.slide.on {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.slide > * {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.3s, transform 0.3s ease-in;
+}
+
+.slide:not(.on) > * {
+  transition-delay: 0s;
+}
+
+.slide.on > * {
+  opacity: 1;
+  transform: none;
+  animation: lift 0.95s var(--out) backwards;
+  transition: none;
+}
+
+.slide.on > :nth-child(1) { animation-delay: 0.38s; }
+.slide.on > :nth-child(2) { animation-delay: 0.46s; }
+.slide.on > :nth-child(3) { animation-delay: 0.54s; }
+.slide.on > :nth-child(4) { animation-delay: 0.62s; }
+
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: translateY(34px);
+  }
+}
+
+/* Deck of next cards - MoviGato signature */
+.deck {
+  --w: clamp(120px, 10.4vw, 176px);
+  --g: 14px;
+  position: absolute;
+  z-index: 3;
+  right: var(--pad);
+  bottom: clamp(136px, 20vh, 214px);
+  width: calc(var(--w) * 4 + var(--g) * 3);
+  height: calc(var(--w) * 1.42);
+}
+
+.next {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--w);
+  border-radius: 16px;
+  overflow: hidden;
+  transform: translateX(calc(var(--s) * (var(--w) + var(--g))));
+  transition: transform 1.1s var(--in-out), opacity 0.5s 0.5s, box-shadow 0.3s;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.45);
+}
+
+.next img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 22%;
+  transition: transform 0.8s var(--out);
+}
+
+.next:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 50%, rgba(0,0,0,0.82));
+}
+
+.next span {
+  position: absolute;
+  z-index: 1;
+  left: 13px;
+  right: 13px;
+  bottom: 12px;
+  text-align: left;
+  font-size: 12.5px;
+  line-height: 1.25;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.next:hover {
+  box-shadow: 0 0 0 2px #fff, 0 18px 40px rgba(0,0,0,0.45);
+}
+
+.next:hover img {
+  transform: scale(1.07);
+}
+
+/* Movie cards - MoviGato style */
+.card {
+  display: block;
+  position: relative;
+  min-width: 0;
+}
+
+.thumb {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--s1);
+  transition: transform 0.5s var(--out);
+}
+
+.thumb:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow 0.25s;
+  pointer-events: none;
+}
+
+.thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.5s ease-out, transform 0.8s var(--out);
+}
+
+.thumb img.in {
+  opacity: 1;
+}
+
+.poster .thumb {
+  aspect-ratio: 2/3;
+}
+
+.wide .thumb {
+  aspect-ratio: 16/9;
+}
+
+.card:hover .thumb {
+  transform: scale(1.03);
+}
+
+.card:hover .thumb:after {
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,0.3);
+}
+
+/* Horizontal scrolling rows */
+.rail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  padding: 12px var(--pad);
+  margin: -12px calc(-1 * var(--pad));
+}
+
+.rail::-webkit-scrollbar {
+  display: none;
+}
+
+.rail > * {
+  flex: none;
+}
+
+.rail .poster {
+  width: clamp(134px, 11.9vw, 208px);
+}
+
+.rail .wide {
+  width: clamp(236px, 20.6vw, 350px);
+}
+
+/* Sections */
+.shelves {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(44px, 6vh, 68px);
+  margin-top: -44px;
+}
+
+.shelves > * {
+  min-width: 0;
+}
+
+.row {
+  min-width: 0;
+  padding: 0 var(--pad);
+}
+
+.head {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 38px;
+  margin-bottom: 16px;
+}
+
+.head h2 {
+  font-size: clamp(19px, 1.65vw, 26px);
+}
+
+/* Entrance animation */
+.enter {
+  animation: enter 0.5s var(--out);
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Fade animation */
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
