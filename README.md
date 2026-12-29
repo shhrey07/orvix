@@ -1,5 +1,7 @@
 # Orvix & AniOrvix
 
+**Live Demo:** **[https://orvix-theta-nine.vercel.app](https://orvix-theta-nine.vercel.app/)** · **AniOrvix (Anime):** **[https://orvix-theta-nine.vercel.app/anime](https://orvix-theta-nine.vercel.app/anime)**
+
 A sleek dark cinema platform for discovering and watching **movies, TV series, anime, and manga** — **created by Shhrey**. Built with Next.js 16 (App Router), Tailwind CSS v4, Framer Motion, TMDB/JustWatch, AniList, TVmaze, and Supabase.
 
 ## Screenshots
