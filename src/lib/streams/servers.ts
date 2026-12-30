@@ -144,11 +144,11 @@ export const DEFAULT_SERVERS: StreamServer[] = [
   // Slot 81 (Aldebaran) usually lists Hindi first, so it auto-plays in Hindi.
   binge(81, "nation", "Orvix Nation", "HD · Hindi Dub", {
     label: "Hindi",
-    audio: "Hindi + Original",
+    audio: "Hindi",
     subs: "Hindi + 42 CC",
     hindi: true,
   }),
-  binge(96, "canopus", "Orvix Canopus", "HD · Multi-audio", { audio: "Hindi + Original", subs: "Built-in + 42 CC", hindi: true }),
+  binge(96, "canopus", "Orvix Canopus", "HD · Hindi Dub", { audio: "Hindi", subs: "Built-in + 42 CC", hindi: true }),
   binge(92, "botein", "Orvix Botein", "HD", { subs: "Built-in + 42 CC" }),
   binge(94, "tarazed", "Orvix Tarazed", "4K", { subs: "42 CC (OpenSubtitles)" }),
   embedHeaven,

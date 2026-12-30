@@ -596,8 +596,10 @@ export function WatchPlayer({
             </div>
             <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#b9b9c4]">
               <li>
-                Orvix plays through <strong className="text-white">third-party embeds</strong>. Ads may
-                occasionally appear inside the player — those come from the embed, not from Orvix.
+                Orvix plays through <strong className="text-white">third-party embeds</strong>. Ads, and
+                occasionally a temporary &quot;play limit reached&quot; message, can appear inside the player —
+                those come from the embed, not from Orvix. Switching server or retrying after a minute usually
+                fixes it.
               </li>
               <li>
                 Not every South Indian or English title has a Hindi dub. If a title has no Hindi track we

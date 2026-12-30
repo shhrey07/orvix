@@ -132,6 +132,8 @@ export type HindiProbe = {
   hasHindi: boolean;
   /** Our server id that carries the Hindi track, if any (best to auto-select). */
   hindiServerId: "nation" | "canopus" | null;
+  /** True when the chosen server lists Hindi as the very first audio track. */
+  hindiFirst: boolean;
   /** Which server labels carried a Hindi track (for debugging / logging). */
   servers: { label: string; audios: string[] }[];
 };
@@ -143,12 +145,15 @@ const LABEL_TO_SERVER: Record<string, "nation" | "canopus"> = {
 };
 
 const cache = new Map<string, { at: number; value: HindiProbe | null }>();
-const TTL = 6 * 60 * 60 * 1000; // 6h
+const TTL = 24 * 60 * 60 * 1000; // 24h
 
 /**
  * Returns whether the title has a Hindi audio track on the embed, or `null`
  * when the probe can't reach the third-party service (so callers can fall back
  * to showing the Hindi option rather than hiding it).
+ *
+ * Prefers a server where Hindi is the *first* track, so the player starts in
+ * Hindi without the viewer having to switch languages.
  */
 export async function probeHindiDub(
   type: "movie" | "tv",
@@ -173,22 +178,28 @@ export async function probeHindiDub(
   }
 
   const found: { label: string; audios: string[] }[] = [];
-  let hasHindi = false;
-  let hindiServerId: "nation" | "canopus" | null = null;
+  let best: { id: "nation" | "canopus"; first: boolean } | null = null;
   // Only the top few servers ever expose multi-audio tracks; check a handful.
   for (const s of servers.slice(0, 5)) {
     if (!s.source_url) continue;
     const d = await apiGet(`/api/player/resolve?src=${encodeURIComponent(s.source_url)}`, ticket);
     const audios = ((d?.audios as { label?: string }[] | undefined) ?? []).map((a) => String(a.label ?? ""));
     if (audios.length) found.push({ label: s.label ?? "?", audios });
-    if (audios.some((a) => /hindi/i.test(a))) {
-      hasHindi = true;
-      hindiServerId = LABEL_TO_SERVER[String(s.label ?? "").toLowerCase()] ?? "nation";
-      break;
+    const hindiAt = audios.findIndex((a) => /hindi/i.test(a));
+    if (hindiAt >= 0) {
+      const sid = LABEL_TO_SERVER[String(s.label ?? "").toLowerCase()] ?? "nation";
+      const first = hindiAt === 0;
+      if (!best || (first && !best.first)) best = { id: sid, first };
+      if (first) break; // can't do better than Hindi-first
     }
   }
 
-  const value: HindiProbe = { hasHindi, hindiServerId, servers: found };
+  const value: HindiProbe = {
+    hasHindi: Boolean(best),
+    hindiServerId: best?.id ?? null,
+    hindiFirst: best?.first ?? false,
+    servers: found,
+  };
   cache.set(key, { at: Date.now(), value });
   return value;
 }
