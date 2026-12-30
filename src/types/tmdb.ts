@@ -27,6 +27,7 @@ export interface MediaItem {
   original_name?: string;
   hindiDub?: boolean;
   audioLanguages?: string[];
+  imdbScore?: number;
 }
 
 export interface MediaListResponse {

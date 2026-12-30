@@ -102,13 +102,20 @@ export default async function HomePage() {
         {/* 11. Featured studios */}
         <FeaturedStudios />
 
-        {/* 12. South Hindi movies (Hindi dubbed) */}
+        {/* 12. South Hindi movies & series (Hindi dubbed, 1993–2026) */}
         <MediaRow
-          kicker="Hindi dubbed · Tamil / Telugu / Malayalam / Kannada"
+          kicker="Hindi dubbed · Tamil / Telugu / Malayalam / Kannada · 1993–2026"
           title="South Hindi movies"
           items={home.southHindi}
           type="movie"
           href="/movie?category=south_hindi"
+        />
+        <MediaRow
+          kicker="Hindi dubbed South series"
+          title="South Hindi series"
+          items={home.southSeries}
+          type="tv"
+          href="/tv?category=south_hindi"
         />
 
         {/* 13. Top rated & Airing today */}

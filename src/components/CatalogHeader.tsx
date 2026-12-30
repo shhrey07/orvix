@@ -16,6 +16,7 @@ const tvCategories = [
   { key: "popular", label: "Popular" },
   { key: "top_rated", label: "Top Rated" },
   { key: "on_the_air", label: "On the Air" },
+  { key: "south_hindi", label: "South Hindi" },
 ];
 
 export function CatalogHeader({ type }: { type: "movie" | "tv" }) {

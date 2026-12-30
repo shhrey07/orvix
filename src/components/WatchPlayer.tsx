@@ -49,12 +49,15 @@ export function WatchPlayer({
     detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))?.key ||
     detail.videos?.results?.find((v) => v.site === "YouTube")?.key;
 
+  // English/un-dubbed titles keep the original English server lineup as-is;
+  // Hindi-dubbed titles get Orvix Nation (Hindi + English audio) selected first.
   const availableServers = servers.filter((s) =>
+    (!s.hindi || detail.hindiDub) &&
     s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: initialLang })
   );
 
   const [serverIdx, setServerIdx] = useState(() =>
-    detail.hindiDub ? Math.max(0, availableServers.findIndex((s) => s.hindi)) : 0
+    detail.hindiDub ? Math.max(0, availableServers.findIndex((s) => s.id === "nation")) : 0
   );
   const [seasonNum, setSeasonNum] = useState(initialSeasonNumber || initialSeason?.season_number || 1);
   const [season, setSeason] = useState<SeasonDetail | null>(initialSeason);

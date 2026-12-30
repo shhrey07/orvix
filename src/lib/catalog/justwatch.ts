@@ -409,10 +409,8 @@ async function resolveJwId(tmdbId: number, type: "movie" | "tv"): Promise<string
   const key = `${type}:${tmdbId}`;
   const known = jwIndex.get(key);
   if (known) return known;
-  if (type === "movie") {
-    const curated = SOUTH_HINDI_JW_IDS.get(tmdbId);
-    if (curated) return curated;
-  }
+  const curated = SOUTH_HINDI_JW_IDS.get(tmdbId);
+  if (curated) return curated;
   const objectType = type === "movie" ? "MOVIE" : "SHOW";
   try {
     const details = await fetch(`https://embedheaven.st/api/v1/${type}/${tmdbId}/details?fields=title,release_date`, {

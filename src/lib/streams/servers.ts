@@ -134,20 +134,22 @@ const vidsrcpm: StreamServer = {
 };
 
 export const DEFAULT_SERVERS: StreamServer[] = [
-  binge(96, "nation", "Orvix Nation", "HD · Hindi Dubbed", {
-    label: "Hindi",
-    audio: "Hindi + Original",
-    subs: "Hindi + 42 CC",
-    hindi: true,
-  }),
   binge(86, "vega", "Orvix Vega", "HD · Latest", { subs: "Built-in + 42 CC" }),
   binge(80, "sirius", "Orvix Sirius", "4K", { subs: "Built-in + 42 CC" }),
   binge(84, "wezen", "Orvix Wezen", "4K", { subs: "Built-in + 42 CC" }),
   binge(93, "mira", "Orvix Mira", "HD", { subs: "Built-in + 42 CC" }),
   binge(87, "yildun", "Orvix Yildun", "4K", { subs: "Built-in + 42 CC" }),
-  binge(96, "canopus", "Orvix Canopus", "HD · Multi-audio", { audio: "EN + Hindi", subs: "Built-in + 42 CC" }),
-  binge(95, "regulus", "Orvix Regulus", "4K · Multi-audio", { audio: "EN + Hindi", subs: "Built-in + 42 CC" }),
-  binge(81, "aldebaran", "Orvix Aldebaran", "HD · Fast", { audio: "EN + Hindi", subs: "42 CC (OpenSubtitles)" }),
+  // Hindi dubbed server: available only for titles with a Hindi audio track.
+  // Carries both Hindi and English audio so viewers can switch inside the player.
+  binge(95, "nation", "Orvix Nation", "4K · Hindi + English", {
+    label: "Hindi",
+    audio: "Hindi + English",
+    subs: "Hindi + 42 CC",
+    hindi: true,
+  }),
+  binge(96, "canopus", "Orvix Canopus", "HD · Multi-audio", { audio: "EN + Hindi", subs: "Built-in + 42 CC", hindi: true }),
+  binge(95, "regulus", "Orvix Regulus", "4K · Multi-audio", { audio: "EN + Hindi", subs: "Built-in + 42 CC", hindi: true }),
+  binge(81, "aldebaran", "Orvix Aldebaran", "HD · Fast", { audio: "EN + Hindi", subs: "42 CC (OpenSubtitles)", hindi: true }),
   binge(92, "botein", "Orvix Botein", "HD", { subs: "Built-in + 42 CC" }),
   binge(94, "tarazed", "Orvix Tarazed", "4K", { subs: "42 CC (OpenSubtitles)" }),
   embedHeaven,

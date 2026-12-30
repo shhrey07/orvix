@@ -6,7 +6,7 @@ import {
   catalogWatchProviders, CATALOG_GENRES, type CatalogSort, type CatalogType,
 } from "@/lib/catalog/justwatch";
 import { enrichEnglishTitles, fetchAniListAnime } from "@/lib/anime/english";
-import { hasHindiAudio, southHindiCatalog } from "@/lib/catalog/southHindi";
+import { hasHindiAudio, southHindiByIds, southHindiCatalog, TRENDING_SOUTH_IDS } from "@/lib/catalog/southHindi";
 import type { Genre, MediaDetail, MediaItem, MediaListResponse, PersonDetail, WatchProvidersResponse, SeasonDetail, ProviderOption } from "@/types/tmdb";
 
 function withHindiAudio<T extends MediaItem>(item: T): T {
@@ -18,6 +18,13 @@ function withHindiAudio<T extends MediaItem>(item: T): T {
 
 function tagHindiAudio(items: MediaItem[]): MediaItem[] {
   return items.map(withHindiAudio);
+}
+
+// Surface the top trending South Hindi hits inside the main trending row.
+function withTrendingSouth(items: MediaItem[]): MediaItem[] {
+  const seen = new Set(items.map((i) => i.id));
+  const south = southHindiByIds(TRENDING_SOUTH_IDS, "movie").filter((i) => !seen.has(i.id));
+  return [...south.slice(0, 8), ...items];
 }
 
 export function isLive() {
@@ -80,10 +87,12 @@ export const data = {
     upcoming: MediaItem[];
     nowPlaying: MediaItem[];
     southHindi: MediaItem[];
+    southSeries: MediaItem[];
     topRated: MediaItem[];
     genres: Genre[];
   }> {
     const southHindi = southHindiCatalog(1, 20).results;
+    const southSeries = southHindiCatalog(1, 9, "tv").results;
     if (!isLive()) {
       const [hero, trending, popularMovies, popularTv, upcoming, nowPlaying, topRated, genres] = await Promise.all([
         catalogList({ sort: "trending", perPage: 14 }),
@@ -97,12 +106,13 @@ export const data = {
       ]);
       return {
         hero: hero.results.filter((i) => i.backdrop_path).slice(0, 6),
-        trending: tagHindiAudio(trending.results),
+        trending: withTrendingSouth(tagHindiAudio(trending.results)),
         popularMovies: tagHindiAudio(popularMovies.results),
         popularTv: tagHindiAudio(popularTv.results),
         upcoming: tagHindiAudio(upcoming.results),
         nowPlaying: tagHindiAudio(nowPlaying.results),
         southHindi,
+        southSeries,
         topRated: tagHindiAudio(topRated.results),
         genres,
       };
@@ -123,19 +133,20 @@ export const data = {
     const hero = trending.results.filter((i) => i.backdrop_path && !seen.has(i.id) && (seen.add(i.id), true)).slice(0, 6);
     return {
       hero: tagHindiAudio(hero.length ? hero : trending.results.filter((i) => i.backdrop_path).slice(0, 6)),
-      trending: tagHindiAudio(trending.results),
+      trending: withTrendingSouth(tagHindiAudio(trending.results)),
       popularMovies: tagHindiAudio(popularMovies.results),
       popularTv: tagHindiAudio(popularTv.results),
       upcoming: tagHindiAudio(upcoming.results),
       nowPlaying: tagHindiAudio(nowPlaying.results),
       southHindi,
+      southSeries,
       topRated: tagHindiAudio(topRated.results),
       genres: [...genreMap.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     };
   },
 
-  async southHindi(page = 1, perPage = 30): Promise<MediaListResponse> {
-    return southHindiCatalog(page, perPage);
+  async southHindi(page = 1, perPage = 30, kind: "movie" | "tv" = "movie"): Promise<MediaListResponse> {
+    return southHindiCatalog(page, perPage, kind);
   },
 
   async browse(
