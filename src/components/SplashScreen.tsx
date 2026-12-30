@@ -190,7 +190,8 @@ function useBoot(storageKey: string, duration = 1750, goneAt = 850) {
 }
 
 export function SplashScreen() {
-  const { visible, gone } = useBoot(ORVIX_INTRO_KEY, 1750, 850);
+  // ~4s total: lockup holds so "Created by Shhrey" is readable, then a slow fade.
+  const { visible, gone } = useBoot(ORVIX_INTRO_KEY, 4000, 2950);
   if (!visible) return null;
 
   return (

@@ -725,6 +725,13 @@ html.light .theme-icon-moon { opacity: 0; transform: rotate(60deg) scale(0.6); }
 .boot.gone .boot-lockup {
   animation: boot-mark 0.6s var(--in-out, cubic-bezier(0.76, 0, 0.2, 1)) forwards;
 }
+/* Orvix boot: slower, gentler fade-out so the 4s intro feels calm. */
+.boot:not(.boot-anime).gone {
+  animation: boot-out 0.95s var(--in-out, cubic-bezier(0.76, 0, 0.2, 1)) forwards;
+}
+.boot:not(.boot-anime).gone .boot-lockup {
+  animation: boot-mark 0.95s var(--in-out, cubic-bezier(0.76, 0, 0.2, 1)) forwards;
+}
 @keyframes eyes {
   0% { opacity: 0; transform: scaleY(0.04); }
   30% { opacity: 1; }

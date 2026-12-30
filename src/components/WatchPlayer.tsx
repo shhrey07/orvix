@@ -51,11 +51,10 @@ export function WatchPlayer({
     detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))?.key ||
     detail.videos?.results?.find((v) => v.site === "YouTube")?.key;
 
-  // Titles without a Hindi dub keep the original English server lineup as-is.
-  // Titles with a Hindi dub get Orvix Nation (Hindi + English audio) as an extra
-  // selectable server; English stays default for English originals, Hindi for South.
+  // English servers stay first & default for English originals. The Hindi
+  // dubbed server (Orvix Nation, Hindi + English audio) is always selectable so
+  // anyone who wants the dub can pick it; South/Hindi titles auto-select it.
   const availableServers = servers.filter((s) =>
-    (!s.hindi || detail.hindiDub) &&
     s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: "en" })
   );
 
@@ -310,9 +309,23 @@ export function WatchPlayer({
       stopSeekRetry();
       clearProgressEverywhere(type, detail.id);
     }
-    if (opts.server !== undefined) setServerIdx(opts.server);
     if (opts.season !== undefined) setSeasonNum(opts.season);
     if (opts.episode !== undefined) setEpisodeNum(opts.episode);
+    // Episode/season switch: resume the new episode from its own saved position
+    // (or the very beginning), never from the previous episode's timestamp.
+    if (opts.season !== undefined || opts.episode !== undefined) {
+      const nextSeason = opts.season ?? seasonNum;
+      const nextEpisode = opts.episode ?? episodeNum;
+      const saved = getLocalProgressFor(type, detail.id, nextSeason, nextEpisode);
+      seekTarget.current = saved && saved.position > 0 ? Math.floor(saved.position) : 0;
+      setResumeAt(seekTarget.current);
+    } else if (opts.server !== undefined && positionRef.current > 0) {
+      // Server switch: carry the current playback position over so the new
+      // server resumes the exact scene instead of an older target.
+      seekTarget.current = Math.floor(positionRef.current);
+      setResumeAt(seekTarget.current);
+    }
+    if (opts.server !== undefined) setServerIdx(opts.server);
     seekSent.current = false;
     if (seekTarget.current > 0) {
       seekConfirmed.current = false;
