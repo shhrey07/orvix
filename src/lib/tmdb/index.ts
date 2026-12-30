@@ -234,12 +234,13 @@ export const data = {
       }
       return d;
     };
-    if (!isLive()) return withSeasons(withHindiAudio((await catalogDetail(type, Number(id))) as MediaDetail));
+    const tag = <T extends MediaItem | null>(d: T): T => (d ? withHindiAudio(d) : d);
+    if (!isLive()) return withSeasons(tag(await catalogDetail(type, Number(id))));
     try {
       const d = type === "movie" ? await api.movieDetail(id) : await api.tvDetail(id);
-      return withHindiAudio(officialSeasons({ ...d, media_type: type }));
+      return tag(officialSeasons({ ...d, media_type: type }));
     } catch {
-      return withSeasons(withHindiAudio((await catalogDetail(type, Number(id))) as MediaDetail));
+      return withSeasons(tag(await catalogDetail(type, Number(id))));
     }
   },
 
