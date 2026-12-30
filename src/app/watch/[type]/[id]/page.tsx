@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { data } from "@/lib/tmdb";
 import { getTitle } from "@/lib/tmdb/config";
 import { WatchPlayer } from "@/components/WatchPlayer";
-import { probeHindiDub } from "@/lib/streams/bingeProbe";
+import { hindiStatus } from "@/lib/catalog/hindiVerified";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,8 @@ export default async function WatchPage({
   ]);
   if (!detail) notFound();
 
-  // Verify a Hindi track really exists before offering the dub servers.
-  const probe = detail.hindiDub ? await probeHindiDub(type, id).catch(() => null) : null;
-  const hindiAvailable = probe ? probe.hasHindi : null;
+  // Offer the Hindi dub unless the check confirmed there is no Hindi track.
+  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) !== "no";
 
   return (
     <WatchPlayer
@@ -44,7 +43,7 @@ export default async function WatchPage({
       initialLang={detail.hindiDub ? "hin" : "en"}
       initialServer={sp.server}
       hindiAvailable={hindiAvailable}
-      hindiServerId={probe?.hindiServerId ?? null}
+      hindiServerId="nation"
       initialResume={Math.max(0, Math.floor(Number(sp.t) || 0))}
       autoResume={sp.resume === "1"}
     />
