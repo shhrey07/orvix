@@ -9,7 +9,19 @@ import { MediaRow } from "./MediaRow";
 import { WhereToWatch } from "./WhereToWatch";
 import { CastRail } from "./CastRail";
 
-export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movie" | "tv" }) {
+export function TitleDetail({
+  detail,
+  type,
+  hindiAvailable = null,
+}: {
+  detail: MediaDetail;
+  type: "movie" | "tv";
+  /** true = verified Hindi track, false = none, null = unknown. */
+  hindiAvailable?: boolean | null;
+}) {
+  // Only advertise the Hindi dub when it actually exists on the servers.
+  const showHindi = Boolean(detail.hindiDub) && hindiAvailable !== false;
+  const showDub = Boolean(detail.dubbed) && hindiAvailable !== false;
   const title = getTitle(detail);
   const backdrop = IMG.backdrop(detail.backdrop_path, "original");
   const poster = IMG.poster(detail.poster_path, "w500");
@@ -56,7 +68,7 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
             <div className="hidden md:block md:col-span-3 lg:col-span-3 max-w-[260px]">
               <div className={cn(
                 "relative aspect-[2/3] rounded-[18px] overflow-hidden bg-[#111113] shadow-[0_30px_70px_rgba(0,0,0,0.65)]",
-                detail.dubbed ? "border-2 border-[#f59e0b]/70" : "border border-white/15"
+                showDub ? "border-2 border-[#f59e0b]/70" : "border border-white/15"
               )}>
                 {poster && (
                   <Image
@@ -68,12 +80,12 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                     priority
                   />
                 )}
-                {detail.dubbed && (
+                {showDub && (
                   <span className="absolute top-0 inset-x-0 z-10 py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.16em] bg-[#f59e0b] text-black shadow">
                     Hindi Dubbed
                   </span>
                 )}
-                {detail.hindiDub && !detail.dubbed && (
+                {showHindi && !showDub && (
                   <span className="absolute top-0 inset-x-0 z-10 py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.16em] bg-[#ff5b5b] text-white shadow">
                     Hindi Audio
                   </span>
@@ -127,12 +139,12 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                     <Globe size={14} className="text-[#8f8f98]" /> {detail.original_language}
                   </span>
                 )}
-                {detail.dubbed && (
+                {showDub && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#f59e0b]/15 text-[#fcd34d] border border-[#f59e0b]/40">
                     Hindi Dub Available
                   </span>
                 )}
-                {detail.hindiDub && !detail.dubbed && (
+                {showHindi && !showDub && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#ff5b5b]/15 text-[#ff8f8f] border border-[#ff5b5b]/30">
                     Hindi Audio
                   </span>
@@ -161,13 +173,13 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                 <TitleActions type={type} item={{ ...detail, media_type: type }} trailerKey={trailer?.key} />
               </div>
 
-              {detail.hindiDub && (
+              {showHindi && (
                 <div className="mt-5 rounded-[16px] border border-white/10 bg-white/[0.04] p-4 max-w-2xl">
                   <p className="text-[11px] uppercase tracking-widest text-[#8f8f98] mb-3">
                     Choose your audio — English & Hindi both available
                   </p>
                   <div className="flex flex-wrap gap-2.5">
-                    {detail.dubbed ? (
+                    {showDub ? (
                       <>
                         <Link
                           href={`/watch/${type}/${detail.id}`}

@@ -33,6 +33,8 @@ export function WatchPlayer({
   initialEpisodeNumber,
   initialLang,
   initialServer,
+  hindiAvailable = null,
+  hindiServerId = null,
   initialResume = 0,
   autoResume = false,
 }: {
@@ -43,6 +45,9 @@ export function WatchPlayer({
   initialEpisodeNumber?: number;
   initialLang?: string;
   initialServer?: string;
+  /** true = verified Hindi track, false = none found, null = unknown. */
+  hindiAvailable?: boolean | null;
+  hindiServerId?: string | null;
   initialResume?: number;
   autoResume?: boolean;
 }) {
@@ -51,11 +56,14 @@ export function WatchPlayer({
     detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))?.key ||
     detail.videos?.results?.find((v) => v.site === "YouTube")?.key;
 
-  // English servers stay first & default for English originals. The Hindi
-  // dubbed server (Orvix Nation, Hindi + English audio) is always selectable so
-  // anyone who wants the dub can pick it; South/Hindi titles auto-select it.
-  const availableServers = servers.filter((s) =>
-    s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: "en" })
+  // English servers stay first & default for English originals. The Hindi dub
+  // servers are only offered when the title has a Hindi track (verified
+  // server-side); South/Hindi titles auto-select the Hindi server.
+  const showHindi = hindiAvailable !== false;
+  const availableServers = servers.filter(
+    (s) =>
+      (!s.hindi || (detail.hindiDub && showHindi)) &&
+      s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: "en" })
   );
 
   const [serverIdx, setServerIdx] = useState(() => {
@@ -64,7 +72,8 @@ export function WatchPlayer({
       if (i >= 0) return i;
     }
     if (detail.hindiDub && !detail.dubbed) {
-      const i = availableServers.findIndex((s) => s.id === "nation");
+      const target = hindiServerId || "nation";
+      const i = availableServers.findIndex((s) => s.id === target);
       if (i >= 0) return i;
     }
     return 0;
@@ -77,6 +86,7 @@ export function WatchPlayer({
   const [started, setStarted] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [resumeAt, setResumeAt] = useState(Math.max(0, Math.floor(initialResume)));
+  const [noticeOpen, setNoticeOpen] = useState(false);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -297,6 +307,27 @@ export function WatchPlayer({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [started, type, detail.id, seasonNum, episodeNum, active?.id]);
+
+  // Show the third-party embed disclaimer the first time a Hindi dub server is
+  // used in a session.
+  useEffect(() => {
+    if (!active?.hindi) return;
+    try {
+      if (sessionStorage.getItem("orvix:dubNotice:v1") === "1") return;
+    } catch {
+      /* private mode */
+    }
+    setNoticeOpen(true);
+  }, [active?.hindi]);
+
+  const dismissNotice = () => {
+    setNoticeOpen(false);
+    try {
+      sessionStorage.setItem("orvix:dubNotice:v1", "1");
+    } catch {
+      /* ignore */
+    }
+  };
 
   const startPlayback = (opts: { server?: number; season?: number; episode?: number; fromStart?: boolean } = {}) => {
     if (opts.fromStart) {
@@ -555,6 +586,38 @@ export function WatchPlayer({
           </div>
         )}
       </div>
+
+      {noticeOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/12 bg-[#0e0e12] p-6 shadow-[0_30px_80px_rgba(0,0,0,0.6)]">
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-lg">🎧</span>
+              <h3 className="text-white font-bold text-base">Hindi dub &amp; third-party servers</h3>
+            </div>
+            <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#b9b9c4]">
+              <li>
+                Orvix plays through <strong className="text-white">third-party embeds</strong>. Ads may
+                occasionally appear inside the player — those come from the embed, not from Orvix.
+              </li>
+              <li>
+                Not every South Indian or English title has a Hindi dub. If a title has no Hindi track we
+                don&apos;t show the Hindi server — <span className="text-[#fcd34d]">sorry for that!</span>
+              </li>
+              <li>
+                On titles that do have a dub, pick the <strong className="text-white">Orvix Nation</strong>{" "}
+                server. If it still starts in the original language, open the player&apos;s audio menu (🎧) and
+                choose <strong className="text-white">Hindi</strong>.
+              </li>
+            </ul>
+            <button
+              onClick={dismissNotice}
+              className="mt-5 w-full h-11 rounded-xl bg-white text-black font-bold text-sm hover:bg-[#e8e8ee] transition-colors"
+            >
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

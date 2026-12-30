@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { data } from "@/lib/tmdb";
 import { getTitle } from "@/lib/tmdb/config";
 import { WatchPlayer } from "@/components/WatchPlayer";
+import { probeHindiDub } from "@/lib/streams/bingeProbe";
 
 export const dynamic = "force-dynamic";
 
@@ -28,6 +29,11 @@ export default async function WatchPage({
     type === "tv" ? data.season(id, seasonNumber) : Promise.resolve(null),
   ]);
   if (!detail) notFound();
+
+  // Verify a Hindi track really exists before offering the dub servers.
+  const probe = detail.hindiDub ? await probeHindiDub(type, id).catch(() => null) : null;
+  const hindiAvailable = probe ? probe.hasHindi : null;
+
   return (
     <WatchPlayer
       detail={detail}
@@ -37,6 +43,8 @@ export default async function WatchPage({
       initialEpisodeNumber={Math.max(1, Number(sp.e) || 1)}
       initialLang={detail.hindiDub ? "hin" : "en"}
       initialServer={sp.server}
+      hindiAvailable={hindiAvailable}
+      hindiServerId={probe?.hindiServerId ?? null}
       initialResume={Math.max(0, Math.floor(Number(sp.t) || 0))}
       autoResume={sp.resume === "1"}
     />
