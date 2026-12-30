@@ -22,7 +22,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
-import { CatMark } from "./SplashScreen";
+import { PetCatLogo } from "./PetCat";
 import type { User as SupaUser } from "@supabase/supabase-js";
 
 const links = [
@@ -122,11 +122,11 @@ export function Nav() {
         )}
       >
         <div className="px-[var(--pad)] flex items-center justify-between xl:grid xl:grid-cols-[1fr_auto_1fr] h-[72px] md:h-[78px] gap-4">
-          {/* Left: MoviGato-style Cat Mark + ORVIX / ANIORVIX wordmark */}
-          <div className="flex items-center shrink-0">
-            <Link
-              href="/"
-              onClick={() => {
+          {/* Left: pettable Cat Mark + ORVIX / ANIORVIX wordmark (word → home) */}
+          <div className="relative z-20 flex items-center shrink-0">
+            <PetCatLogo
+              isAnime={isAnime}
+              onNavigate={() => {
                 setMobileOpen(false);
                 setMenuOpen(false);
                 setSearchOpen(false);
@@ -134,20 +134,7 @@ export function Nav() {
                   window.scrollTo({ top: 0, behavior: "smooth" });
                 }
               }}
-              className="relative z-20 inline-flex items-center gap-2.5 group whitespace-nowrap cursor-pointer select-none"
-              aria-label="Orvix home"
-            >
-              <CatMark className="pointer-events-none w-10 md:w-11 h-auto text-white shrink-0 transition-transform duration-300 group-hover:scale-105" />
-              <span className="pointer-events-none text-[14px] md:text-[15px] font-semibold tracking-[0.26em] uppercase text-white">
-                {isAnime ? (
-                  <>
-                    <span className="text-[#ffb8d4]">ANI</span>ORVIX
-                  </>
-                ) : (
-                  "ORVIX"
-                )}
-              </span>
-            </Link>
+            />
           </div>
 
           {/* Center: MoviGato-style Floating Pill Navbar with Gliding Indicator */}

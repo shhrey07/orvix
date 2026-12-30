@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CatMark } from "./SplashScreen";
+import { PetCatLogo } from "./PetCat";
 
 export function Footer() {
   return (
@@ -7,12 +7,9 @@ export function Footer() {
       <div className="px-[var(--pad)] py-14 md:py-16">
         <div className="grid grid-cols-2 md:grid-cols-12 gap-10 md:gap-8">
           <div className="col-span-2 md:col-span-5">
-            <Link href="/" className="inline-flex items-center gap-3 mb-4 group">
-              <CatMark className="w-11 h-auto text-white transition-transform duration-300 group-hover:scale-105" />
-              <span className="text-[15px] font-semibold tracking-[0.28em] uppercase text-white">
-                ORVIX
-              </span>
-            </Link>
+            <div className="mb-4">
+              <PetCatLogo compact />
+            </div>
             <p className="text-[#8f8f98] text-sm leading-7 max-w-sm">
               Discover movies, series, and anime worth your time. Switch anytime to{" "}
               <Link href="/anime" className="text-[#ffb8d4] hover:underline font-medium">

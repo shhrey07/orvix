@@ -28,13 +28,22 @@ const WHISKER_TOP = "M105 530C190 524 270 540 341 566L336 584C270 560 190 542 10
 const WHISKER_BOTTOM = "M110 662C180 634 250 624 327 624V638C250 638 185 649 116 670Z";
 const PAW_PATH = "M250 790C255 720 320 680 392 680C465 680 530 725 537 790C537 815 520 840 487 840C465 840 450 832 443 814C436 835 418 848 391 848C364 848 347 835 340 814C333 832 320 840 298 840C268 840 250 815 250 790Z";
 
-export function CatMark({ className = "boot-mark" }: { className?: string }) {
+export function CatMark({ className = "boot-mark", happy = false }: { className?: string; happy?: boolean }) {
   const half = (
     <>
       <path d={EAR_PATH} />
       <path d={WHISKER_TOP} />
       <path d={WHISKER_BOTTOM} />
-      <path className="eye" d={EYE_PATH} />
+      <path className="eye" d={EYE_PATH} style={happy ? { opacity: 0 } : undefined} />
+      {happy && (
+        <path
+          d="M545 598 Q645 546 745 598"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="30"
+          strokeLinecap="round"
+        />
+      )}
       <path d={PAW_PATH} />
     </>
   );
