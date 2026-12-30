@@ -139,16 +139,14 @@ export const DEFAULT_SERVERS: StreamServer[] = [
   binge(84, "wezen", "Orvix Wezen", "4K", { subs: "Built-in + 42 CC" }),
   binge(93, "mira", "Orvix Mira", "HD", { subs: "Built-in + 42 CC" }),
   binge(87, "yildun", "Orvix Yildun", "4K", { subs: "Built-in + 42 CC" }),
-  // Hindi-dub servers: these carry a real Hindi audio track. They are only
-  // shown for titles the server-side probe confirms have a Hindi track.
-  // Slot 81 (Aldebaran) usually lists Hindi first, so it auto-plays in Hindi.
+  // Hindi audio is only offered for titles confirmed by the server probe.
+  // Keep the probed Hindi slot; unverified alternate slots must not claim Hindi.
   binge(81, "nation", "Orvix Nation", "HD · Hindi Dub", {
     label: "Hindi",
     audio: "Hindi",
     subs: "Hindi + 42 CC",
     hindi: true,
   }),
-  binge(96, "canopus", "Orvix Canopus", "HD · Hindi Dub", { audio: "Hindi", subs: "Built-in + 42 CC", hindi: true }),
   binge(92, "botein", "Orvix Botein", "HD", { subs: "Built-in + 42 CC" }),
   binge(94, "tarazed", "Orvix Tarazed", "4K", { subs: "42 CC (OpenSubtitles)" }),
   embedHeaven,

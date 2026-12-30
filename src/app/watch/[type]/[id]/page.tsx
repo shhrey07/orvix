@@ -30,8 +30,8 @@ export default async function WatchPage({
   ]);
   if (!detail) notFound();
 
-  // Offer the Hindi dub unless the check confirmed there is no Hindi track.
-  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) !== "no";
+  // Only offer the Hindi dub when the server probe confirmed a Hindi track.
+  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) === "yes";
 
   return (
     <WatchPlayer

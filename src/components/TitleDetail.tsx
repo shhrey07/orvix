@@ -20,8 +20,8 @@ export function TitleDetail({
   hindiAvailable?: boolean | null;
 }) {
   // Only advertise the Hindi dub when it actually exists on the servers.
-  const showHindi = Boolean(detail.hindiDub) && hindiAvailable !== false;
-  const showDub = Boolean(detail.dubbed) && hindiAvailable !== false;
+  const showHindi = Boolean(detail.hindiDub) && hindiAvailable === true;
+  const showDub = Boolean(detail.dubbed) && hindiAvailable === true;
   const title = getTitle(detail);
   const backdrop = IMG.backdrop(detail.backdrop_path, "original");
   const poster = IMG.poster(detail.poster_path, "w500");

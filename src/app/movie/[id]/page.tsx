@@ -13,6 +13,6 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const detail = await data.detail("movie", id);
   if (!detail) notFound();
-  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) !== "no";
+  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) === "yes";
   return <TitleDetail detail={detail} type="movie" hindiAvailable={hindiAvailable} />;
 }

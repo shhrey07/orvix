@@ -1,8 +1,8 @@
 // AUTO-GENERATED - which titles actually have a Hindi audio track on the
 // third-party embed, verified through the server list + resolve API.
-//  - YES: confirmed Hindi track -> the dub server is offered.
-//  - NO : confirmed no Hindi  -> the dub server is hidden.
-//  - unknown: not checked yet -> keep the dub server (safe default).
+//  - YES: confirmed Hindi track -> the Hindi dub server/title may be shown.
+//  - NO : confirmed no Hindi  -> the Hindi dub server/title is hidden.
+//  - unknown: not checked yet -> hide it until a Hindi track is confirmed.
 // Regenerate with scripts/gen_verified.py after re-running the crawl.
 export const HINDI_YES = new Set<number>([98, 155, 272, 603, 10195, 27205, 49026, 76341, 99861, 100402, 118340, 157336, 256040, 299534, 299536, 350312, 475557, 564147, 587412, 595228, 634649, 690957, 770906, 894803]);
 

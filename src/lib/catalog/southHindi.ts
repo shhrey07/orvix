@@ -1,4 +1,5 @@
 import type { MediaItem, MediaListResponse } from "@/types/tmdb";
+import { hindiStatus } from "./hindiVerified";
 
 // South Indian cinema (Tamil / Telugu / Malayalam / Kannada originals with Hindi
 // audio), 1950 through 29 Dec 2026. Every entry resolves to a real TMDB ID and
@@ -5993,7 +5994,8 @@ export function southHindiCatalog(
   perPage = 30,
   kind: "movie" | "tv" | "classics" = "movie"
 ): MediaListResponse {
-  const source = kind === "tv" ? SOUTH_HINDI_SERIES : kind === "classics" ? SOUTH_HINDI_CLASSICS : SOUTH_HINDI_MOVIES;
+  const source = (kind === "tv" ? SOUTH_HINDI_SERIES : kind === "classics" ? SOUTH_HINDI_CLASSICS : SOUTH_HINDI_MOVIES)
+    .filter((entry) => hindiStatus(entry.id) === "yes");
   const p = Math.max(1, page);
   const size = Math.max(1, Math.min(60, perPage));
   const start = (p - 1) * size;
@@ -6010,7 +6012,7 @@ export function southHindiByIds(ids: Set<number>, type: "movie" | "tv" = "movie"
   const source = type === "tv" ? SOUTH_HINDI_SERIES : SOUTH_HINDI_MOVIES;
   const out: MediaItem[] = [];
   for (let i = 0; i < source.length; i++) {
-    if (ids.has(source[i].id)) out.push(toMediaItem(source[i], i, type));
+    if (ids.has(source[i].id) && hindiStatus(source[i].id) === "yes") out.push(toMediaItem(source[i], i, type));
   }
   return out;
 }

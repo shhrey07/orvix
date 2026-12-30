@@ -60,7 +60,7 @@ export function WatchPlayer({
   // English servers stay first & default for English originals. The Hindi dub
   // servers are only offered when the title has a Hindi track (verified
   // server-side); South/Hindi titles auto-select the Hindi server.
-  const showHindi = hindiAvailable !== false;
+  const showHindi = hindiAvailable === true && Boolean(detail.hindiDub);
   const availableServers = servers.filter(
     (s) =>
       (!s.hindi || (detail.hindiDub && showHindi)) &&

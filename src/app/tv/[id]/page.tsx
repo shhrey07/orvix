@@ -13,6 +13,6 @@ export default async function TvPage({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   const detail = await data.detail("tv", id);
   if (!detail) notFound();
-  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) !== "no";
+  const hindiAvailable = Boolean(detail.hindiDub) && hindiStatus(id) === "yes";
   return <TitleDetail detail={detail} type="tv" hindiAvailable={hindiAvailable} />;
 }

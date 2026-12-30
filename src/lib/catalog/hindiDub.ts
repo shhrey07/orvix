@@ -1,4 +1,5 @@
 import type { MediaItem, MediaListResponse } from "@/types/tmdb";
+import { hindiStatus } from "./hindiVerified";
 
 // English-language movies & TV series with official Hindi dubbed versions.
 // These keep English as the default server lineup; Orvix Nation (Hindi + English
@@ -235,7 +236,8 @@ export function hindiDubCatalog(
   perPage = 30,
   kind: "movie" | "tv" = "movie"
 ): MediaListResponse {
-  const source = kind === "tv" ? HINDI_DUB_ENGLISH_SERIES : HINDI_DUB_ENGLISH_MOVIES;
+  const source = (kind === "tv" ? HINDI_DUB_ENGLISH_SERIES : HINDI_DUB_ENGLISH_MOVIES)
+    .filter((entry) => hindiStatus(entry.id) === "yes");
   const p = Math.max(1, page);
   const size = Math.max(1, Math.min(60, perPage));
   const start = (p - 1) * size;
