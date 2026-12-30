@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 const PET_COUNT_KEY = "orvix:petCount";
 
 let audioCtx: AudioContext | null = null;
-let purrNodes: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+let purrNodes: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode; noise: AudioBufferSourceNode } | null = null;
 
 function getCtx(): AudioContext | null {
   try {
@@ -32,97 +32,192 @@ function getCtx(): AudioContext | null {
   }
 }
 
-/** A short, cute two-part "meow" synthesized on the fly. */
+// Shared white-noise buffer for the breathy part of the meow.
+let noiseBuf: AudioBuffer | null = null;
+function getNoise(ctx: AudioContext): AudioBuffer {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  return noiseBuf;
+}
+
+// Three meow flavours: a short "mrrp", the classic "meow", and a drawn-out
+// "meee-ow". Each gets a tiny random pitch/time variation so repeats feel alive.
+type MeowVariant = "mrrp" | "meow" | "meeeow";
+const MEOW_VARIANTS: Record<MeowVariant, { dur: number; f0: number; peak: number; end: number; rise: number; vol: number }> = {
+  mrrp: { dur: 0.2, f0: 540, peak: 680, end: 500, rise: 0.3, vol: 0.2 },
+  meow: { dur: 0.46, f0: 560, peak: 1040, end: 400, rise: 0.34, vol: 0.24 },
+  meeeow: { dur: 0.74, f0: 600, peak: 1180, end: 350, rise: 0.42, vol: 0.22 },
+};
+
+/**
+ * A cute, realistic meow built like a tiny voice:
+ *   sawtooth glottal source (rich harmonics) → two sweeping formant bandpasses
+ *   (the vocal tract) → breath noise → soft amplitude envelope → warm lowpass.
+ * The pitch rises to a peak then falls with a growing vibrato "cry", which is
+ * what makes it read as a cat rather than a beep.
+ */
 function playMeow() {
   const ctx = getCtx();
   if (!ctx) return;
   const t = ctx.currentTime;
+  const keys: MeowVariant[] = ["mrrp", "meow", "meeeow"];
+  const v = MEOW_VARIANTS[keys[Math.floor(Math.random() * keys.length)]];
+  const detune = 1 + (Math.random() * 0.12 - 0.06);
+  const dur = v.dur * (1 + (Math.random() * 0.1 - 0.05));
+  const f0 = v.f0 * detune;
+  const peak = v.peak * detune;
+  const end = v.end * detune;
+
   const master = ctx.createGain();
-  master.gain.value = 0.5;
+  master.gain.value = 0.8;
+  // Warm the harsh edges off the sawtooth.
+  const tone = ctx.createBiquadFilter();
+  tone.type = "lowpass";
+  tone.frequency.value = 3800;
+  tone.Q.value = 0.6;
+  tone.connect(master);
   master.connect(ctx.destination);
 
-  const syllable = (start: number, from: number, peak: number, end: number, dur: number, vol: number) => {
-    const osc = ctx.createOscillator();
-    const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
-    const vibrato = ctx.createOscillator();
-    const vibGain = ctx.createGain();
+  // Amplitude envelope: soft attack, brief sustain, smooth decay.
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(v.vol, t + 0.035);
+  env.gain.setValueAtTime(v.vol, t + dur * 0.55);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  env.connect(tone);
 
-    osc.type = "triangle";
-    osc2.type = "sine";
-    osc2.detune.value = 8;
-    osc.frequency.setValueAtTime(from, start);
-    osc.frequency.exponentialRampToValueAtTime(peak, start + dur * 0.3);
-    osc.frequency.exponentialRampToValueAtTime(end, start + dur);
-    osc2.frequency.setValueAtTime(from * 2, start);
-    osc2.frequency.exponentialRampToValueAtTime(peak * 2, start + dur * 0.3);
-    osc2.frequency.exponentialRampToValueAtTime(end * 2, start + dur);
+  // Glottal source with the classic rise → hold → fall pitch contour.
+  const osc = ctx.createOscillator();
+  osc.type = "sawtooth";
+  osc.frequency.setValueAtTime(f0, t);
+  osc.frequency.exponentialRampToValueAtTime(peak, t + dur * v.rise);
+  osc.frequency.exponentialRampToValueAtTime(peak * 0.96, t + dur * (v.rise + 0.12));
+  osc.frequency.exponentialRampToValueAtTime(end, t + dur);
 
-    filter.type = "bandpass";
-    filter.Q.value = 1.6;
-    filter.frequency.setValueAtTime(from * 2.2, start);
-    filter.frequency.exponentialRampToValueAtTime(peak * 2.6, start + dur * 0.35);
-    filter.frequency.exponentialRampToValueAtTime(end * 2, start + dur);
+  // Vibrato that swells toward the end for the "crying" wobble.
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 26;
+  const vibGain = ctx.createGain();
+  vibGain.gain.setValueAtTime(0, t);
+  vibGain.gain.linearRampToValueAtTime(peak * 0.014, t + dur * 0.5);
+  vibGain.gain.linearRampToValueAtTime(peak * 0.045, t + dur);
+  vib.connect(vibGain);
+  vibGain.connect(osc.frequency);
 
-    vibrato.frequency.value = 24;
-    vibGain.gain.value = 26;
-    vibrato.connect(vibGain);
-    vibGain.connect(osc.frequency);
-
-    gain.gain.setValueAtTime(0.0001, start);
-    gain.gain.exponentialRampToValueAtTime(vol, start + 0.045);
-    gain.gain.setValueAtTime(vol, start + dur * 0.6);
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-
-    osc.connect(filter);
-    osc2.connect(filter);
-    filter.connect(gain);
-    gain.connect(master);
-
-    osc.start(start);
-    osc2.start(start);
-    vibrato.start(start);
-    osc.stop(start + dur + 0.05);
-    osc2.stop(start + dur + 0.05);
-    vibrato.stop(start + dur + 0.05);
+  // Two formants (vocal-tract resonances) that sweep as the mouth opens/closes.
+  const mkFormant = (base: number, q: number, mix: number) => {
+    const f = ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = q;
+    f.frequency.setValueAtTime(base * 0.9, t);
+    f.frequency.exponentialRampToValueAtTime(base * 1.18, t + dur * v.rise);
+    f.frequency.exponentialRampToValueAtTime(base * 0.68, t + dur);
+    const g = ctx.createGain();
+    g.gain.value = mix;
+    f.connect(g);
+    g.connect(env);
+    return f;
   };
+  const f1 = mkFormant(760, 5, 0.95); // openness
+  const f2 = mkFormant(2150, 7, 0.5); // brightness
 
-  // "mi-OW": rising first syllable, then the classic falling meow.
-  syllable(t, 480, 760, 620, 0.16, 0.16);
-  syllable(t + 0.14, 700, 980, 380, 0.38, 0.22);
+  osc.connect(f1);
+  osc.connect(f2);
+
+  // Breathy noise layer, strongest at the onset.
+  const noise = ctx.createBufferSource();
+  noise.buffer = getNoise(ctx);
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = "bandpass";
+  noiseFilter.frequency.value = 2500;
+  noiseFilter.Q.value = 1.1;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.setValueAtTime(0.0001, t);
+  noiseGain.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, t + dur * 0.5);
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(env);
+
+  osc.start(t);
+  vib.start(t);
+  noise.start(t);
+  const stopAt = t + dur + 0.06;
+  osc.stop(stopAt);
+  vib.stop(stopAt);
+  noise.stop(stopAt);
 }
 
-/** Low rumbling purr loop, started while the user pets (holds) the cat. */
+/** A low, rolling purr (amplitude-modulated rumble + soft breath), for petting. */
 function startPurr() {
   const ctx = getCtx();
   if (!ctx || purrNodes) return;
+  const t = ctx.currentTime;
+
+  const master = ctx.createGain();
+  master.gain.setValueAtTime(0.0001, t);
+  master.gain.exponentialRampToValueAtTime(0.16, t + 0.15);
+  // Gentle warmth so it never sounds like a raw buzz.
+  const warm = ctx.createBiquadFilter();
+  warm.type = "lowpass";
+  warm.frequency.value = 320;
+  warm.Q.value = 0.8;
+  warm.connect(master);
+  master.connect(ctx.destination);
+
+  // Base rumble: low sawtooth.
   const osc = ctx.createOscillator();
-  const lfo = ctx.createOscillator();
-  const lfoGain = ctx.createGain();
-  const gain = ctx.createGain();
   osc.type = "sawtooth";
-  osc.frequency.value = 58;
-  lfo.frequency.value = 26;
-  lfoGain.gain.value = 0.05;
-  gain.gain.value = 0.05;
+  osc.frequency.value = 55;
+  const oscGain = ctx.createGain();
+  oscGain.gain.value = 0.5;
+
+  // Purr "chug": ~25 Hz amplitude modulation (the signature cat purr rate).
+  const lfo = ctx.createOscillator();
+  lfo.type = "sine";
+  lfo.frequency.value = 25;
+  const lfoGain = ctx.createGain();
+  lfoGain.gain.value = 0.45;
   lfo.connect(lfoGain);
-  lfoGain.connect(gain.gain);
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start();
-  lfo.start();
-  purrNodes = { osc, lfo, gain };
+  lfoGain.connect(oscGain.gain);
+
+  // Soft breath layer under the rumble.
+  const noise = ctx.createBufferSource();
+  noise.buffer = getNoise(ctx);
+  noise.loop = true;
+  const noiseFilter = ctx.createBiquadFilter();
+  noiseFilter.type = "lowpass";
+  noiseFilter.frequency.value = 240;
+  const noiseGain = ctx.createGain();
+  noiseGain.gain.value = 0.12;
+
+  osc.connect(oscGain);
+  oscGain.connect(warm);
+  noise.connect(noiseFilter);
+  noiseFilter.connect(noiseGain);
+  noiseGain.connect(warm);
+
+  osc.start(t);
+  lfo.start(t);
+  noise.start(t);
+  purrNodes = { osc, lfo, gain: master, noise };
 }
 
 function stopPurr() {
   if (!purrNodes || !audioCtx) return;
-  const { osc, lfo, gain } = purrNodes;
+  const { osc, lfo, gain, noise } = purrNodes;
   purrNodes = null;
+  const now = audioCtx.currentTime;
   try {
-    gain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08);
-    osc.stop(audioCtx.currentTime + 0.4);
-    lfo.stop(audioCtx.currentTime + 0.4);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.25);
+    osc.stop(now + 0.3);
+    lfo.stop(now + 0.3);
+    noise.stop(now + 0.3);
   } catch {
     /* already stopped */
   }
