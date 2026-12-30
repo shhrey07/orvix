@@ -19,9 +19,17 @@ export type ProgressInput = {
   position: number;
   duration: number;
   percent: number;
+  server?: string | null;
 };
 
-export const progressKey = (type: MediaType, id: number) => `${type}:${id}`;
+export function progressKey(type: MediaType, id: number, season?: number | null, episode?: number | null): string {
+  if (type === "tv" && season && episode) return `tv:${id}:s${season}e${episode}`;
+  return `${type}:${id}`;
+}
+
+function rowKey(r: Pick<ProgressItem, "media_type" | "media_id" | "season" | "episode">): string {
+  return progressKey(r.media_type, r.media_id, r.season, r.episode);
+}
 
 export function formatClock(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -33,13 +41,16 @@ export function formatClock(seconds: number): string {
     : `${m}:${String(sec).padStart(2, "0")}`;
 }
 
-export function resumeHref(row: Pick<ProgressItem, "media_type" | "media_id" | "season" | "episode" | "position">): string {
+export function resumeHref(
+  row: Pick<ProgressItem, "media_type" | "media_id" | "season" | "episode" | "position" | "server">
+): string {
   const params = new URLSearchParams();
   if (row.media_type === "tv") {
     if (row.season) params.set("s", String(row.season));
     if (row.episode) params.set("e", String(row.episode));
   }
   if (row.position > 0) params.set("t", String(Math.floor(row.position)));
+  if (row.server) params.set("server", row.server);
   params.set("resume", "1");
   return `/watch/${row.media_type}/${row.media_id}?${params.toString()}`;
 }
@@ -55,8 +66,18 @@ export function getLocalProgress(): ProgressItem[] {
   }
 }
 
-export function getLocalProgressFor(type: MediaType, id: number): ProgressItem | null {
-  return getLocalProgress().find((r) => r.media_type === type && r.media_id === id) || null;
+export function getLocalProgressFor(
+  type: MediaType,
+  id: number,
+  season?: number | null,
+  episode?: number | null
+): ProgressItem | null {
+  const rows = getLocalProgress().filter((r) => r.media_type === type && r.media_id === id);
+  if (type === "tv" && season && episode) {
+    const exact = rows.find((r) => r.season === season && r.episode === episode);
+    if (exact) return exact;
+  }
+  return rows.sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())[0] || null;
 }
 
 function notify() {
@@ -65,7 +86,7 @@ function notify() {
 }
 
 export function saveLocalProgress(input: ProgressInput): ProgressItem {
-  const key = progressKey(input.media_type, input.media_id);
+  const key = progressKey(input.media_type, input.media_id, input.season, input.episode);
   const row: ProgressItem = {
     id: key,
     user_id: "local",
@@ -82,35 +103,52 @@ export function saveLocalProgress(input: ProgressInput): ProgressItem {
     vote_average: input.vote_average ?? null,
     year: input.year ?? null,
     updated_at: new Date().toISOString(),
+    server: input.server ?? null,
   };
-  const next = [row, ...getLocalProgress().filter((r) => progressKey(r.media_type, r.media_id) !== key)].slice(0, 40);
+  const next = [row, ...getLocalProgress().filter((r) => r.id !== key)].slice(0, 40);
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* quota / private mode */ }
   notify();
   return row;
 }
 
-export function clearLocalProgress(type: MediaType, id: number) {
+export function clearLocalProgress(
+  type: MediaType,
+  id: number,
+  season?: number | null,
+  episode?: number | null
+) {
   if (typeof window === "undefined") return;
-  const key = progressKey(type, id);
+  const key = season && episode ? progressKey(type, id, season, episode) : null;
   try {
-    localStorage.setItem(KEY, JSON.stringify(getLocalProgress().filter((r) => progressKey(r.media_type, r.media_id) !== key)));
+    const next = getLocalProgress().filter((r) =>
+      key ? r.id !== key : !(r.media_type === type && r.media_id === id)
+    );
+    localStorage.setItem(KEY, JSON.stringify(next));
   } catch { /* ignore */ }
   notify();
 }
 
-export function clearProgressEverywhere(type: MediaType, id: number) {
-  clearLocalProgress(type, id);
+export function clearProgressEverywhere(
+  type: MediaType,
+  id: number,
+  season?: number | null,
+  episode?: number | null
+) {
+  clearLocalProgress(type, id, season, episode);
   if (!hasSupabaseEnv()) return;
   const sb = createClient();
   void sb.auth.getUser().then(({ data }) => {
-    if (data.user) void sb.from("progress").delete().eq("user_id", data.user.id).eq("media_type", type).eq("media_id", id);
+    if (!data.user) return;
+    let q = sb.from("progress").delete().eq("user_id", data.user.id).eq("media_type", type).eq("media_id", id);
+    if (season && episode) q = q.eq("season", season).eq("episode", episode);
+    void q;
   });
 }
 
 export function mergeProgress(...lists: ProgressItem[][]): ProgressItem[] {
   const byKey = new Map<string, ProgressItem>();
   for (const row of lists.flat()) {
-    const key = progressKey(row.media_type, row.media_id);
+    const key = rowKey(row);
     const prev = byKey.get(key);
     if (!prev || new Date(row.updated_at).getTime() >= new Date(prev.updated_at).getTime()) byKey.set(key, row);
   }
@@ -129,10 +167,19 @@ export async function loadMergedProgress(userId?: string | null): Promise<Progre
     uid = data.user?.id ?? null;
   }
   const { data, error } = uid
-    ? await sb.from("progress").select("*").eq("user_id", uid).order("updated_at", { ascending: false }).limit(30)
+    ? await sb.from("progress").select("*").eq("user_id", uid).order("updated_at", { ascending: false }).limit(40)
     : { data: [], error: null };
   if (error) return mergeProgress(local);
-  return mergeProgress(local, (data ?? []) as ProgressItem[]);
+  const byKey = new Map<string, ProgressItem>();
+  for (const r of local) byKey.set(rowKey(r), r);
+  for (const r of ((data ?? []) as ProgressItem[])) {
+    const key = rowKey(r);
+    const prev = byKey.get(key);
+    if (!prev || new Date(r.updated_at).getTime() > new Date(prev.updated_at).getTime()) {
+      byKey.set(key, { ...prev, ...r, server: prev?.server ?? r.server ?? null });
+    }
+  }
+  return mergeProgress([...byKey.values()]);
 }
 
 export async function persistProgress(input: ProgressInput): Promise<ProgressItem> {
@@ -141,8 +188,11 @@ export async function persistProgress(input: ProgressInput): Promise<ProgressIte
     const sb = createClient();
     const { data } = await sb.auth.getUser();
     if (data.user) {
+      // `server` is a local-only hint; keep the DB payload to known columns.
+      const { server: _server, ...dbRow } = row;
+      void _server;
       void sb.from("progress").upsert(
-        { ...row, user_id: data.user.id, updated_at: new Date().toISOString() },
+        { ...dbRow, user_id: data.user.id, updated_at: new Date().toISOString() },
         { onConflict: "user_id,media_type,media_id" }
       );
     }

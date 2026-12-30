@@ -150,7 +150,7 @@ export function WatchPlayer({
     }
     if (!seekTimer.current) {
       seekTimer.current = setInterval(() => {
-        if (seekConfirmed.current || Date.now() - seekStartedAt.current > 12000) {
+        if (seekConfirmed.current || Date.now() - seekStartedAt.current > 20000) {
           stopSeekRetry();
           return;
         }
@@ -161,7 +161,7 @@ export function WatchPlayer({
           return;
         }
         sendSeek();
-      }, 800);
+      }, 700);
     }
   };
 
@@ -180,7 +180,7 @@ export function WatchPlayer({
     }
     const percent = (position / duration) * 100;
     if (percent >= 98) {
-      clearProgressEverywhere(type, detail.id);
+      clearProgressEverywhere(type, detail.id, type === "tv" ? seasonNum : undefined, type === "tv" ? episodeNum : undefined);
       setResumeAt(0);
       seekTarget.current = 0;
       return;
@@ -203,11 +203,12 @@ export function WatchPlayer({
       position: Math.floor(position),
       duration: Math.floor(duration),
       percent: Math.min(100, Math.round(percent)),
+      server: active?.id,
     });
   };
 
   const restorePosition = () => {
-    const saved = getLocalProgressFor(type, detail.id);
+    const saved = getLocalProgressFor(type, detail.id, seasonNum, episodeNum);
     const matchesEpisode = type !== "tv" || (saved?.season === seasonNum && saved?.episode === episodeNum);
     if (initialResume > 0) {
       setResumeAt(Math.floor(initialResume));
@@ -233,6 +234,42 @@ export function WatchPlayer({
     const onMessage = (e: MessageEvent) => {
       const d = e.data;
       if (!d || typeof d !== "object") return;
+      // BingeAPI embed reports `{ source: "bingeapi_player", event: "time", info: seconds }`
+      // plus `duration`, `seek`, `pause`, `ended` events.
+      if (d.source === "bingeapi_player" || d.source === "bingeapi_player_command") {
+        const ev = String(d.event || "");
+        const info = typeof d.info === "number" ? d.info : null;
+        if (ev === "duration" && info !== null && info > 0) {
+          durationRef.current = info;
+          return;
+        }
+        if (ev === "time" && info !== null) {
+          positionRef.current = info;
+          if (durationRef.current > 0) commit(info, durationRef.current);
+          return;
+        }
+        if (ev === "seek" && info !== null) {
+          positionRef.current = info;
+          if (seekTarget.current > 0 && info >= seekTarget.current - 3) {
+            seekConfirmed.current = true;
+            seekSent.current = true;
+            stopSeekRetry();
+          }
+          if (durationRef.current > 0) commit(info, durationRef.current, true);
+          return;
+        }
+        if (ev === "pause" && durationRef.current > 0 && positionRef.current > 0) {
+          commit(positionRef.current, durationRef.current, true);
+          return;
+        }
+        if (ev === "ended") {
+          clearProgressEverywhere(type, detail.id, type === "tv" ? seasonNum : undefined, type === "tv" ? episodeNum : undefined);
+          setResumeAt(0);
+          seekTarget.current = 0;
+          return;
+        }
+      }
+      // Generic embed postMessage format fallback.
       const pos = typeof d.currentTime === "number" ? d.currentTime : typeof d.position === "number" ? d.position : null;
       const dur = typeof d.duration === "number" ? d.duration : null;
       if (pos !== null && dur !== null && dur > 0) {

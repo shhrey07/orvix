@@ -8,7 +8,7 @@ import { motion } from "framer-motion";
 import { Heart, Bookmark, History, Star, Trash2, ArrowRight, User, Loader2, PlayCircle } from "lucide-react";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
 import { loadLibrary, loadProgress, clearProgress } from "@/lib/supabase/library";
-import { PROGRESS_EVENT, loadMergedProgress, resumeHref, formatClock } from "@/lib/progress/local";
+import { PROGRESS_EVENT, loadMergedProgress, resumeHref, formatClock, clearProgressEverywhere } from "@/lib/progress/local";
 import type { Favorite, HistoryItem, WatchlistItem, ProgressItem } from "@/lib/supabase/types";
 import { IMG } from "@/lib/tmdb/config";
 import { cn, formatDate } from "@/lib/utils";
@@ -74,9 +74,9 @@ function LibraryContent() {
   };
 
   const removeProgress = async (row: ProgressItem) => {
-    if (!userId) return;
     setProgress((p) => p.filter((x) => x.id !== row.id));
-    await clearProgress(userId, row.media_type, row.media_id);
+    clearProgressEverywhere(row.media_type, row.media_id, row.season, row.episode);
+    if (userId) await clearProgress(userId, row.media_type, row.media_id);
   };
 
   const tabs = [
@@ -149,7 +149,11 @@ function LibraryContent() {
                     {tab === "progress" ? (
                       <div className="mt-auto pt-3">
                         <div className="flex items-center justify-between text-[11px] text-[#9fb2cf] mb-1.5">
-                          <span>Resume watching</span>
+                          <span>
+                            Resume at {formatClock((row as ProgressItem).position)}
+                            {(row as ProgressItem).media_type === "tv" && (row as ProgressItem).season && (row as ProgressItem).episode
+                              ? ` · S${(row as ProgressItem).season}E${(row as ProgressItem).episode}` : ""}
+                          </span>
                           <span>{Math.round((row as ProgressItem).percent)}%</span>
                         </div>
                         <div className="h-1 rounded-full bg-white/15 overflow-hidden">

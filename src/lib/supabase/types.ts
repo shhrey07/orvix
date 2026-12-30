@@ -62,4 +62,5 @@ export interface ProgressItem {
   vote_average: number | null;
   year: string | null;
   updated_at: string;
+  server?: string | null;
 }

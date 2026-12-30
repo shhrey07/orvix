@@ -38,7 +38,7 @@ export function ContinueWatching() {
 
   const dismiss = (row: ProgressItem) => {
     setItems((prev) => prev.filter((x) => x.id !== row.id));
-    clearProgressEverywhere(row.media_type, row.media_id);
+    clearProgressEverywhere(row.media_type, row.media_id, row.season, row.episode);
   };
 
   const scroll = (direction: number) => {
@@ -122,10 +122,10 @@ export function ContinueWatching() {
                     {/* Dark gradient overlay */}
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
 
-                    {/* Resume badge */}
+                    {/* Exact resume badge */}
                     <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/70 backdrop-blur-sm border border-white/15 text-[11px] font-bold text-white">
                       <RotateCcw size={11} />
-                      Resume
+                      Resume from {formatClock(row.position)}
                     </div>
 
                     {/* Play button (center, on hover) */}
