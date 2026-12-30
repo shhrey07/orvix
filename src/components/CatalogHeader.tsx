@@ -11,12 +11,15 @@ const categories = [
   { key: "upcoming", label: "Upcoming" },
   { key: "now_playing", label: "Now Playing" },
   { key: "south_hindi", label: "South Hindi" },
+  { key: "south_classics", label: "South Classics" },
+  { key: "hindi_dubbed", label: "Hindi Dub" },
 ];
 const tvCategories = [
   { key: "popular", label: "Popular" },
   { key: "top_rated", label: "Top Rated" },
   { key: "on_the_air", label: "On the Air" },
   { key: "south_hindi", label: "South Hindi" },
+  { key: "hindi_dubbed", label: "Hindi Dub" },
 ];
 
 export function CatalogHeader({ type }: { type: "movie" | "tv" }) {

@@ -104,11 +104,18 @@ export default async function HomePage() {
 
         {/* 12. South Hindi movies & series (Hindi dubbed, 1993–2026) */}
         <MediaRow
-          kicker="Hindi dubbed · Tamil / Telugu / Malayalam / Kannada · 1993–2026"
+          kicker="Hindi dubbed · Tamil / Telugu / Malayalam / Kannada · 1950–2026"
           title="South Hindi movies"
           items={home.southHindi}
           type="movie"
           href="/movie?category=south_hindi"
+        />
+        <MediaRow
+          kicker="Evergreen South classics · 1950–1995"
+          title="South Hindi classics"
+          items={home.southClassics}
+          type="movie"
+          href="/movie?category=south_classics"
         />
         <MediaRow
           kicker="Hindi dubbed South series"
@@ -116,6 +123,22 @@ export default async function HomePage() {
           items={home.southSeries}
           type="tv"
           href="/tv?category=south_hindi"
+        />
+
+        {/* 12b. English movies & series with a Hindi dubbed version on Orvix Nation */}
+        <MediaRow
+          kicker="Hindi Dub badge · English + Hindi audio on Orvix Nation"
+          title="Hindi dubbed movies"
+          items={home.hindiDubbedMovies}
+          type="movie"
+          href="/movie?category=hindi_dubbed"
+        />
+        <MediaRow
+          kicker="Hindi Dub badge · series & shows"
+          title="Hindi dubbed series"
+          items={home.hindiDubbedSeries}
+          type="tv"
+          href="/tv?category=hindi_dubbed"
         />
 
         {/* 13. Top rated & Airing today */}

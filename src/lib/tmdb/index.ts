@@ -7,13 +7,16 @@ import {
 } from "@/lib/catalog/justwatch";
 import { enrichEnglishTitles, fetchAniListAnime } from "@/lib/anime/english";
 import { hasHindiAudio, southHindiByIds, southHindiCatalog, TRENDING_SOUTH_IDS } from "@/lib/catalog/southHindi";
+import { hasEnglishHindiDub, hindiDubCatalog } from "@/lib/catalog/hindiDub";
 import type { Genre, MediaDetail, MediaItem, MediaListResponse, PersonDetail, WatchProvidersResponse, SeasonDetail, ProviderOption } from "@/types/tmdb";
 
 function withHindiAudio<T extends MediaItem>(item: T): T {
-  if (!hasHindiAudio(item.id)) return item;
+  const south = hasHindiAudio(item.id);
+  const dubbed = hasEnglishHindiDub(item.id);
+  if (!south && !dubbed) return item;
   const langs = [item.original_language || "en"];
   if (!langs.includes("hi")) langs.push("hi");
-  return { ...item, hindiDub: true, audioLanguages: langs };
+  return { ...item, hindiDub: true, dubbed: dubbed && !south, audioLanguages: langs };
 }
 
 function tagHindiAudio(items: MediaItem[]): MediaItem[] {
@@ -87,12 +90,18 @@ export const data = {
     upcoming: MediaItem[];
     nowPlaying: MediaItem[];
     southHindi: MediaItem[];
+    southClassics: MediaItem[];
     southSeries: MediaItem[];
+    hindiDubbedMovies: MediaItem[];
+    hindiDubbedSeries: MediaItem[];
     topRated: MediaItem[];
     genres: Genre[];
   }> {
     const southHindi = southHindiCatalog(1, 20).results;
+    const southClassics = southHindiCatalog(1, 16, "classics").results;
     const southSeries = southHindiCatalog(1, 9, "tv").results;
+    const hindiDubbedMovies = hindiDubCatalog(1, 20, "movie").results;
+    const hindiDubbedSeries = hindiDubCatalog(1, 12, "tv").results;
     if (!isLive()) {
       const [hero, trending, popularMovies, popularTv, upcoming, nowPlaying, topRated, genres] = await Promise.all([
         catalogList({ sort: "trending", perPage: 14 }),
@@ -112,7 +121,10 @@ export const data = {
         upcoming: tagHindiAudio(upcoming.results),
         nowPlaying: tagHindiAudio(nowPlaying.results),
         southHindi,
+        southClassics,
         southSeries,
+        hindiDubbedMovies,
+        hindiDubbedSeries,
         topRated: tagHindiAudio(topRated.results),
         genres,
       };
@@ -139,14 +151,21 @@ export const data = {
       upcoming: tagHindiAudio(upcoming.results),
       nowPlaying: tagHindiAudio(nowPlaying.results),
       southHindi,
+      southClassics,
       southSeries,
+      hindiDubbedMovies,
+      hindiDubbedSeries,
       topRated: tagHindiAudio(topRated.results),
       genres: [...genreMap.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     };
   },
 
-  async southHindi(page = 1, perPage = 30, kind: "movie" | "tv" = "movie"): Promise<MediaListResponse> {
+  async southHindi(page = 1, perPage = 30, kind: "movie" | "tv" | "classics" = "movie"): Promise<MediaListResponse> {
     return southHindiCatalog(page, perPage, kind);
+  },
+
+  async hindiDubbed(page = 1, perPage = 30, kind: "movie" | "tv" = "movie"): Promise<MediaListResponse> {
+    return hindiDubCatalog(page, perPage, kind);
   },
 
   async browse(

@@ -1,6 +1,7 @@
 import "server-only";
 import { omdbInfo } from "./omdb";
 import { SOUTH_HINDI_JW_IDS } from "./southHindi";
+import { HINDI_DUB_ENGLISH_JW_IDS } from "./hindiDub";
 import { looksNonEnglishOrRomaji, resolveEnglishAnimeTitle } from "@/lib/anime/english";
 import type { Genre, MediaDetail, MediaItem, MediaListResponse, ProviderOption, RegionProviders, WatchProvidersResponse } from "@/types/tmdb";
 
@@ -409,7 +410,7 @@ async function resolveJwId(tmdbId: number, type: "movie" | "tv"): Promise<string
   const key = `${type}:${tmdbId}`;
   const known = jwIndex.get(key);
   if (known) return known;
-  const curated = SOUTH_HINDI_JW_IDS.get(tmdbId);
+  const curated = SOUTH_HINDI_JW_IDS.get(tmdbId) || HINDI_DUB_ENGLISH_JW_IDS.get(tmdbId);
   if (curated) return curated;
   const objectType = type === "movie" ? "MOVIE" : "SHOW";
   try {

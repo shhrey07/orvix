@@ -32,6 +32,7 @@ export function WatchPlayer({
   initialSeasonNumber,
   initialEpisodeNumber,
   initialLang,
+  initialServer,
   initialResume = 0,
   autoResume = false,
 }: {
@@ -41,6 +42,7 @@ export function WatchPlayer({
   initialSeasonNumber?: number;
   initialEpisodeNumber?: number;
   initialLang?: string;
+  initialServer?: string;
   initialResume?: number;
   autoResume?: boolean;
 }) {
@@ -49,16 +51,25 @@ export function WatchPlayer({
     detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser"))?.key ||
     detail.videos?.results?.find((v) => v.site === "YouTube")?.key;
 
-  // English/un-dubbed titles keep the original English server lineup as-is;
-  // Hindi-dubbed titles get Orvix Nation (Hindi + English audio) selected first.
+  // Titles without a Hindi dub keep the original English server lineup as-is.
+  // Titles with a Hindi dub get Orvix Nation (Hindi + English audio) as an extra
+  // selectable server; English stays default for English originals, Hindi for South.
   const availableServers = servers.filter((s) =>
     (!s.hindi || detail.hindiDub) &&
-    s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: initialLang })
+    s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: "en" })
   );
 
-  const [serverIdx, setServerIdx] = useState(() =>
-    detail.hindiDub ? Math.max(0, availableServers.findIndex((s) => s.id === "nation")) : 0
-  );
+  const [serverIdx, setServerIdx] = useState(() => {
+    if (initialServer) {
+      const i = availableServers.findIndex((s) => s.id === initialServer);
+      if (i >= 0) return i;
+    }
+    if (detail.hindiDub && !detail.dubbed) {
+      const i = availableServers.findIndex((s) => s.id === "nation");
+      if (i >= 0) return i;
+    }
+    return 0;
+  });
   const [seasonNum, setSeasonNum] = useState(initialSeasonNumber || initialSeason?.season_number || 1);
   const [season, setSeason] = useState<SeasonDetail | null>(initialSeason);
   const [episodeNum, setEpisodeNum] = useState(initialEpisodeNumber || initialSeason?.episodes?.[0]?.episode_number || 1);
@@ -89,7 +100,7 @@ export function WatchPlayer({
       season: seasonNum,
       episode: episodeNum,
       trailerKey,
-      lang: initialLang,
+      lang: active.hindi ? "hin" : "en",
     }) || "";
   const loadKey = `${src}-${reloadKey}`;
   const title = getTitle(detail);
@@ -415,11 +426,19 @@ export function WatchPlayer({
                 onClick={() => startPlayback({ server: i })}
                 className={cn(
                   "px-4 py-2 rounded-full text-xs font-semibold transition-all",
+                  s.hindi
+                    ? "border border-[#f59e0b]/50"
+                    : "",
                   i === serverIdx
-                    ? "bg-white text-black"
-                    : "bg-white/[0.06] text-[#d2d2d7] hover:bg-white/[0.12] hover:text-white"
+                    ? s.hindi
+                      ? "bg-[#f59e0b] text-black"
+                      : "bg-white text-black"
+                    : s.hindi
+                      ? "bg-[#f59e0b]/10 text-[#fcd34d] hover:bg-[#f59e0b]/20"
+                      : "bg-white/[0.06] text-[#d2d2d7] hover:bg-white/[0.12] hover:text-white"
                 )}
               >
+                {s.hindi && "HINDI DUB · "}
                 {s.name}
               </button>
             ))}

@@ -17,7 +17,7 @@ export default async function WatchPage({
   searchParams,
 }: {
   params: Promise<{ type: string; id: string }>;
-  searchParams: Promise<{ s?: string; e?: string; t?: string; resume?: string }>;
+  searchParams: Promise<{ s?: string; e?: string; t?: string; resume?: string; server?: string }>;
 }) {
   const { type, id } = await params;
   if (type !== "movie" && type !== "tv") notFound();
@@ -36,6 +36,7 @@ export default async function WatchPage({
       initialSeasonNumber={seasonNumber}
       initialEpisodeNumber={Math.max(1, Number(sp.e) || 1)}
       initialLang={detail.hindiDub ? "hin" : "en"}
+      initialServer={sp.server}
       initialResume={Math.max(0, Math.floor(Number(sp.t) || 0))}
       autoResume={sp.resume === "1"}
     />

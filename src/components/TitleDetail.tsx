@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Star, Calendar, Clock, Tv, Globe, ArrowLeft } from "lucide-react";
 import type { MediaDetail } from "@/types/tmdb";
 import { IMG, getTitle, formatRuntime } from "@/lib/tmdb/config";
-import { formatDate } from "@/lib/utils";
+import { formatDate, cn } from "@/lib/utils";
 import { TitleActions } from "./TitleActions";
 import { MediaRow } from "./MediaRow";
 import { WhereToWatch } from "./WhereToWatch";
@@ -54,7 +54,10 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
 
           <div className="grid md:grid-cols-12 gap-8 lg:gap-12 items-end">
             <div className="hidden md:block md:col-span-3 lg:col-span-3 max-w-[260px]">
-              <div className="relative aspect-[2/3] rounded-[18px] overflow-hidden border border-white/15 bg-[#111113] shadow-[0_30px_70px_rgba(0,0,0,0.65)]">
+              <div className={cn(
+                "relative aspect-[2/3] rounded-[18px] overflow-hidden bg-[#111113] shadow-[0_30px_70px_rgba(0,0,0,0.65)]",
+                detail.dubbed ? "border-2 border-[#f59e0b]/70" : "border border-white/15"
+              )}>
                 {poster && (
                   <Image
                     src={poster}
@@ -64,6 +67,16 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                     className="object-cover"
                     priority
                   />
+                )}
+                {detail.dubbed && (
+                  <span className="absolute top-0 inset-x-0 z-10 py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.16em] bg-[#f59e0b] text-black shadow">
+                    Hindi Dubbed
+                  </span>
+                )}
+                {detail.hindiDub && !detail.dubbed && (
+                  <span className="absolute top-0 inset-x-0 z-10 py-2 text-center text-[11px] font-extrabold uppercase tracking-[0.16em] bg-[#ff5b5b] text-white shadow">
+                    Hindi Audio
+                  </span>
                 )}
               </div>
             </div>
@@ -114,7 +127,12 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                     <Globe size={14} className="text-[#8f8f98]" /> {detail.original_language}
                   </span>
                 )}
-                {detail.hindiDub && (
+                {detail.dubbed && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#f59e0b]/15 text-[#fcd34d] border border-[#f59e0b]/40">
+                    Hindi Dub Available
+                  </span>
+                )}
+                {detail.hindiDub && !detail.dubbed && (
                   <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#ff5b5b]/15 text-[#ff8f8f] border border-[#ff5b5b]/30">
                     Hindi Audio
                   </span>
@@ -142,6 +160,47 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
               <div className="mt-8">
                 <TitleActions type={type} item={{ ...detail, media_type: type }} trailerKey={trailer?.key} />
               </div>
+
+              {detail.hindiDub && (
+                <div className="mt-5 rounded-[16px] border border-white/10 bg-white/[0.04] p-4 max-w-2xl">
+                  <p className="text-[11px] uppercase tracking-widest text-[#8f8f98] mb-3">
+                    Choose your audio — English & Hindi both available
+                  </p>
+                  <div className="flex flex-wrap gap-2.5">
+                    {detail.dubbed ? (
+                      <>
+                        <Link
+                          href={`/watch/${type}/${detail.id}`}
+                          className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-white/[0.08] border border-white/15 hover:bg-white/[0.15] transition-colors"
+                        >
+                          English · Original
+                        </Link>
+                        <Link
+                          href={`/watch/${type}/${detail.id}?server=nation`}
+                          className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-black bg-[#f59e0b] hover:bg-[#fbbf24] transition-colors"
+                        >
+                          Hindi Dub · Orvix Nation
+                        </Link>
+                      </>
+                    ) : (
+                      <>
+                        <Link
+                          href={`/watch/${type}/${detail.id}?server=nation`}
+                          className="px-3.5 py-2 rounded-xl text-xs font-extrabold text-white bg-[#ff5b5b] hover:bg-[#ff7373] transition-colors"
+                        >
+                          Hindi · Orvix Nation
+                        </Link>
+                        <Link
+                          href={`/watch/${type}/${detail.id}?server=vega`}
+                          className="px-3.5 py-2 rounded-xl text-xs font-bold text-white bg-white/[0.08] border border-white/15 hover:bg-white/[0.15] transition-colors"
+                        >
+                          English · Original
+                        </Link>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>

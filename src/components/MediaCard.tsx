@@ -31,7 +31,10 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
 
   return (
     <Link href={href} className="group block min-w-0 outline-none" aria-label={`Open ${title}`}>
-      <div className="relative w-full aspect-[2/3] overflow-hidden rounded-[12px] bg-[#111113] border border-white/[0.08] transition-all duration-300 group-hover:border-white/25 group-hover:-translate-y-0.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]">
+      <div className={cn(
+        "relative w-full aspect-[2/3] overflow-hidden rounded-[12px] bg-[#111113] border transition-all duration-300 group-hover:border-white/25 group-hover:-translate-y-0.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]",
+        item.dubbed ? "border-[#f59e0b]/40" : "border-white/[0.08]"
+      )}>
         {poster ? (
           <Image
             src={poster}
@@ -55,8 +58,15 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
           </div>
         )}
 
-        {/* Hindi dubbed badge for South Hindi catalog */}
-        {item.hindiDub && (
+        {/* Distinct dubbed poster badge for English titles with a Hindi dub */}
+        {item.dubbed && (
+          <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide bg-[#f59e0b] text-black shadow border border-[#fde68a]/60">
+            HINDI DUB
+          </span>
+        )}
+
+        {/* Hindi audio badge for South Indian titles */}
+        {item.hindiDub && !item.dubbed && (
           <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-[#ff5b5b]/90 text-white backdrop-blur-sm border border-white/20 shadow">
             HINDI
           </span>
