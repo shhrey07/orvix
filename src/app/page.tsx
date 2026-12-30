@@ -102,7 +102,16 @@ export default async function HomePage() {
         {/* 11. Featured studios */}
         <FeaturedStudios />
 
-        {/* 12. Top rated & Coming soon */}
+        {/* 12. South Hindi movies (Hindi dubbed) */}
+        <MediaRow
+          kicker="Hindi dubbed · Tamil / Telugu / Malayalam / Kannada"
+          title="South Hindi movies"
+          items={home.southHindi}
+          type="movie"
+          href="/movie?category=south_hindi"
+        />
+
+        {/* 13. Top rated & Airing today */}
         <MediaRow
           title="Top rated movies"
           items={home.topRated}
@@ -110,10 +119,10 @@ export default async function HomePage() {
           href="/movie?category=top_rated"
         />
         <MediaRow
-          title="Coming soon"
-          items={home.upcoming}
+          title="Airing today"
+          items={home.nowPlaying}
           type="movie"
-          href="/movie?category=upcoming"
+          href="/movie?category=now_playing"
         />
       </div>
     </div>

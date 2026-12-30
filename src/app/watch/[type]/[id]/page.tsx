@@ -35,6 +35,7 @@ export default async function WatchPage({
       initialSeason={initialSeason}
       initialSeasonNumber={seasonNumber}
       initialEpisodeNumber={Math.max(1, Number(sp.e) || 1)}
+      initialLang={detail.hindiDub ? "hin" : "en"}
       initialResume={Math.max(0, Math.floor(Number(sp.t) || 0))}
       autoResume={sp.resume === "1"}
     />

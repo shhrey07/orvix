@@ -6,7 +6,19 @@ import {
   catalogWatchProviders, CATALOG_GENRES, type CatalogSort, type CatalogType,
 } from "@/lib/catalog/justwatch";
 import { enrichEnglishTitles, fetchAniListAnime } from "@/lib/anime/english";
+import { hasHindiAudio, southHindiCatalog } from "@/lib/catalog/southHindi";
 import type { Genre, MediaDetail, MediaItem, MediaListResponse, PersonDetail, WatchProvidersResponse, SeasonDetail, ProviderOption } from "@/types/tmdb";
+
+function withHindiAudio<T extends MediaItem>(item: T): T {
+  if (!hasHindiAudio(item.id)) return item;
+  const langs = [item.original_language || "en"];
+  if (!langs.includes("hi")) langs.push("hi");
+  return { ...item, hindiDub: true, audioLanguages: langs };
+}
+
+function tagHindiAudio(items: MediaItem[]): MediaItem[] {
+  return items.map(withHindiAudio);
+}
 
 export function isLive() {
   return Boolean(process.env.TMDB_READ_ACCESS_TOKEN || process.env.TMDB_API_KEY);
@@ -66,34 +78,41 @@ export const data = {
     popularMovies: MediaItem[];
     popularTv: MediaItem[];
     upcoming: MediaItem[];
+    nowPlaying: MediaItem[];
+    southHindi: MediaItem[];
     topRated: MediaItem[];
     genres: Genre[];
   }> {
+    const southHindi = southHindiCatalog(1, 20).results;
     if (!isLive()) {
-      const [hero, trending, popularMovies, popularTv, upcoming, topRated, genres] = await Promise.all([
+      const [hero, trending, popularMovies, popularTv, upcoming, nowPlaying, topRated, genres] = await Promise.all([
         catalogList({ sort: "trending", perPage: 14 }),
         catalogList({ sort: "trending", perPage: 36 }),
         catalogList({ type: "movie", sort: "popular", perPage: 36 }),
         catalogList({ type: "tv", sort: "popular", perPage: 28 }),
         catalogList({ type: "movie", sort: "newest", perPage: 24, minYear: currentYear, maxYear: currentYear + 2 }),
+        catalogList({ type: "movie", sort: "popular", perPage: 24, minYear: currentYear - 1, maxYear: currentYear }),
         catalogList({ sort: "top_rated", perPage: 28 }),
         catalogGenres(),
       ]);
       return {
         hero: hero.results.filter((i) => i.backdrop_path).slice(0, 6),
-        trending: trending.results,
-        popularMovies: popularMovies.results,
-        popularTv: popularTv.results,
-        upcoming: upcoming.results,
-        topRated: topRated.results,
+        trending: tagHindiAudio(trending.results),
+        popularMovies: tagHindiAudio(popularMovies.results),
+        popularTv: tagHindiAudio(popularTv.results),
+        upcoming: tagHindiAudio(upcoming.results),
+        nowPlaying: tagHindiAudio(nowPlaying.results),
+        southHindi,
+        topRated: tagHindiAudio(topRated.results),
         genres,
       };
     }
-    const [trending, popularMovies, popularTv, upcoming, topRated, mg, tg] = await Promise.all([
+    const [trending, popularMovies, popularTv, upcoming, nowPlaying, topRated, mg, tg] = await Promise.all([
       safe(api.trending("all", "week"), () => catalogList({ sort: "trending", perPage: 36 })),
       safe(api.popularMovies(), () => catalogList({ type: "movie", sort: "popular", perPage: 36 })),
       safe(api.popularTv(), () => catalogList({ type: "tv", sort: "popular", perPage: 28 })),
       safe(api.upcomingMovies(), () => catalogList({ type: "movie", sort: "newest", perPage: 24 })),
+      safe(api.nowPlayingMovies(), () => catalogList({ type: "movie", sort: "newest", perPage: 24 })),
       safe(api.topRatedMovies(), () => catalogList({ sort: "top_rated", perPage: 28 })),
       safe(api.movieGenres(), { genres: CATALOG_GENRES }),
       safe(api.tvGenres(), { genres: CATALOG_GENRES }),
@@ -103,14 +122,20 @@ export const data = {
     [...mg.genres, ...tg.genres].forEach((g) => genreMap.set(g.id, g.name));
     const hero = trending.results.filter((i) => i.backdrop_path && !seen.has(i.id) && (seen.add(i.id), true)).slice(0, 6);
     return {
-      hero: hero.length ? hero : trending.results.filter((i) => i.backdrop_path).slice(0, 6),
-      trending: trending.results,
-      popularMovies: popularMovies.results,
-      popularTv: popularTv.results,
-      upcoming: upcoming.results,
-      topRated: topRated.results,
+      hero: tagHindiAudio(hero.length ? hero : trending.results.filter((i) => i.backdrop_path).slice(0, 6)),
+      trending: tagHindiAudio(trending.results),
+      popularMovies: tagHindiAudio(popularMovies.results),
+      popularTv: tagHindiAudio(popularTv.results),
+      upcoming: tagHindiAudio(upcoming.results),
+      nowPlaying: tagHindiAudio(nowPlaying.results),
+      southHindi,
+      topRated: tagHindiAudio(topRated.results),
       genres: [...genreMap.entries()].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name)),
     };
+  },
+
+  async southHindi(page = 1, perPage = 30): Promise<MediaListResponse> {
+    return southHindiCatalog(page, perPage);
   },
 
   async browse(
@@ -126,7 +151,7 @@ export const data = {
     const fn = type === "movie"
       ? category === "popular" ? api.popularMovies : category === "top_rated" ? api.topRatedMovies : category === "upcoming" ? api.upcomingMovies : api.nowPlayingMovies
       : category === "popular" ? api.popularTv : category === "top_rated" ? api.topRatedTv : api.onTheAirTv;
-    return safe(fn(page), () => fallback);
+    return safe(fn(page), () => fallback).then((res) => ({ ...res, results: tagHindiAudio(res.results) }));
   },
 
   async genres(): Promise<{ movie: Genre[]; tv: Genre[] }> {
@@ -209,12 +234,12 @@ export const data = {
       }
       return d;
     };
-    if (!isLive()) return withSeasons(await catalogDetail(type, Number(id)));
+    if (!isLive()) return withSeasons(withHindiAudio((await catalogDetail(type, Number(id))) as MediaDetail));
     try {
       const d = type === "movie" ? await api.movieDetail(id) : await api.tvDetail(id);
-      return officialSeasons({ ...d, media_type: type });
+      return withHindiAudio(officialSeasons({ ...d, media_type: type }));
     } catch {
-      return withSeasons(await catalogDetail(type, Number(id)));
+      return withSeasons(withHindiAudio((await catalogDetail(type, Number(id))) as MediaDetail));
     }
   },
 
@@ -223,9 +248,9 @@ export const data = {
     if (!q) return empty;
     if (!isLive()) return catalogSearch(q, type as CatalogType, page);
     const fallback = catalogSearch(q, type as CatalogType, page);
-    if (type === "movie") return safe(api.searchMovies(q, page), () => fallback);
-    if (type === "tv") return safe(api.searchTv(q, page), () => fallback);
-    return safe(api.searchMulti(q, page), () => fallback);
+    if (type === "movie") return safe(api.searchMovies(q, page), () => fallback).then((r) => ({ ...r, results: tagHindiAudio(r.results) }));
+    if (type === "tv") return safe(api.searchTv(q, page), () => fallback).then((r) => ({ ...r, results: tagHindiAudio(r.results) }));
+    return safe(api.searchMulti(q, page), () => fallback).then((r) => ({ ...r, results: tagHindiAudio(r.results) }));
   },
 
   async person(id: string): Promise<PersonDetail | null> {

@@ -17,6 +17,7 @@ export type StreamServer = {
   adFree: boolean;
   kind: "embed" | "trailer";
   sandbox?: boolean;
+  hindi?: boolean;
   build: (t: StreamTarget) => string | null;
 };
 
@@ -52,15 +53,16 @@ const binge = (
   id: string,
   name: string,
   quality: string,
-  opts: { audio?: string; subs?: string; extra?: Record<string, string> } = {}
+  opts: { audio?: string; subs?: string; label?: string; hindi?: boolean; extra?: Record<string, string> } = {}
 ): StreamServer => ({
   id,
   name,
-  label: `Server`,
+  label: opts.label || `Server`,
   quality,
   audio: opts.audio,
   subs: opts.subs || "Built-in + 42 CC",
   adFree: true,
+  hindi: opts.hindi,
   kind: "embed",
   build: (t) => {
     const params = new URLSearchParams({
@@ -132,6 +134,12 @@ const vidsrcpm: StreamServer = {
 };
 
 export const DEFAULT_SERVERS: StreamServer[] = [
+  binge(96, "nation", "Orvix Nation", "HD · Hindi Dubbed", {
+    label: "Hindi",
+    audio: "Hindi + Original",
+    subs: "Hindi + 42 CC",
+    hindi: true,
+  }),
   binge(86, "vega", "Orvix Vega", "HD · Latest", { subs: "Built-in + 42 CC" }),
   binge(80, "sirius", "Orvix Sirius", "4K", { subs: "Built-in + 42 CC" }),
   binge(84, "wezen", "Orvix Wezen", "4K", { subs: "Built-in + 42 CC" }),

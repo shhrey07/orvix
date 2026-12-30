@@ -10,6 +10,7 @@ const categories = [
   { key: "top_rated", label: "Top Rated" },
   { key: "upcoming", label: "Upcoming" },
   { key: "now_playing", label: "Now Playing" },
+  { key: "south_hindi", label: "South Hindi" },
 ];
 const tvCategories = [
   { key: "popular", label: "Popular" },

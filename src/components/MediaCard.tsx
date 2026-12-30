@@ -55,6 +55,13 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
           </div>
         )}
 
+        {/* Hindi dubbed badge for South Hindi catalog */}
+        {item.hindiDub && (
+          <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-[#ff5b5b]/90 text-white backdrop-blur-sm border border-white/20 shadow">
+            HINDI
+          </span>
+        )}
+
         {/* AniGato-style gold rating badge on anime variant */}
         {isAnime && rating && (
           <span className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-black/75 text-[#facc15] backdrop-blur-md border border-white/10">

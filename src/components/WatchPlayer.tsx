@@ -53,7 +53,9 @@ export function WatchPlayer({
     s.build({ type, id: detail.id, season: 1, episode: 1, trailerKey, lang: initialLang })
   );
 
-  const [serverIdx, setServerIdx] = useState(0);
+  const [serverIdx, setServerIdx] = useState(() =>
+    detail.hindiDub ? Math.max(0, availableServers.findIndex((s) => s.hindi)) : 0
+  );
   const [seasonNum, setSeasonNum] = useState(initialSeasonNumber || initialSeason?.season_number || 1);
   const [season, setSeason] = useState<SeasonDetail | null>(initialSeason);
   const [episodeNum, setEpisodeNum] = useState(initialEpisodeNumber || initialSeason?.episodes?.[0]?.episode_number || 1);
@@ -67,7 +69,11 @@ export function WatchPlayer({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const seekTarget = useRef<number>(Math.max(0, Math.floor(initialResume)));
   const seekSent = useRef(false);
+  const seekConfirmed = useRef(false);
+  const seekStartedAt = useRef(0);
+  const seekTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const positionRef = useRef(0);
+  const durationRef = useRef(0);
   const lastSave = useRef(0);
   const lastSavedPos = useRef(0);
   const autoStarted = useRef(false);
@@ -103,10 +109,19 @@ export function WatchPlayer({
     }
   };
 
+  const stopSeekRetry = () => {
+    if (seekTimer.current) {
+      clearInterval(seekTimer.current);
+      seekTimer.current = null;
+    }
+  };
+
+  // Embeds initialize asynchronously; retry the exact-timestamp seek until the
+  // player reports it reached the saved position (or a short timeout expires).
   const sendSeek = () => {
     const target = seekTarget.current;
-    if (target <= 0 || !iframeRef.current?.contentWindow || seekSent.current) return;
-    seekSent.current = true;
+    if (target <= 0 || seekConfirmed.current || !iframeRef.current?.contentWindow) return;
+    if (!seekStartedAt.current) seekStartedAt.current = Date.now();
     try {
       iframeRef.current.contentWindow.postMessage(
         { source: "bingeapi_player_command", command: "seek", value: target },
@@ -119,10 +134,36 @@ export function WatchPlayer({
     } catch {
       /* cross-origin */
     }
+    if (!seekTimer.current) {
+      seekTimer.current = setInterval(() => {
+        if (seekConfirmed.current || Date.now() - seekStartedAt.current > 12000) {
+          stopSeekRetry();
+          return;
+        }
+        if (positionRef.current >= target - 3) {
+          seekConfirmed.current = true;
+          seekSent.current = true;
+          stopSeekRetry();
+          return;
+        }
+        sendSeek();
+      }, 800);
+    }
   };
+
+  useEffect(() => () => stopSeekRetry(), []);
 
   const commit = (position: number, duration: number, force = false) => {
     if (duration <= 0 || position < 0 || active?.id === "trailer") return;
+    durationRef.current = duration;
+    positionRef.current = position;
+    // Don't overwrite a saved timestamp with the embed's initial 0 / pre-seek frame.
+    if (seekTarget.current > 0 && !seekConfirmed.current && position < seekTarget.current - 3) return;
+    if (seekTarget.current > 0 && !seekConfirmed.current && position >= seekTarget.current - 3) {
+      seekConfirmed.current = true;
+      seekSent.current = true;
+      stopSeekRetry();
+    }
     const percent = (position / duration) * 100;
     if (percent >= 98) {
       clearProgressEverywhere(type, detail.id);
@@ -132,7 +173,7 @@ export function WatchPlayer({
     }
     if (percent < 1) return;
     const now = Date.now();
-    if (!force && (now - lastSave.current < 8000 || Math.abs(position - lastSavedPos.current) < 5)) return;
+    if (!force && (now - lastSave.current < 2000 || Math.abs(position - lastSavedPos.current) < 2)) return;
     lastSave.current = now;
     lastSavedPos.current = position;
     void persistProgress({
@@ -190,18 +231,43 @@ export function WatchPlayer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type, detail.id, seasonNum, episodeNum, active?.id]);
 
+  // Capture the last reported second when leaving the tab so resume is exact.
+  useEffect(() => {
+    const flush = () => {
+      if (started && durationRef.current > 0 && positionRef.current > 0) {
+        commit(positionRef.current, durationRef.current, true);
+      }
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [started, type, detail.id, seasonNum, episodeNum, active?.id]);
+
   const startPlayback = (opts: { server?: number; season?: number; episode?: number; fromStart?: boolean } = {}) => {
     if (opts.fromStart) {
       setResumeAt(0);
       seekTarget.current = 0;
       positionRef.current = 0;
       seekSent.current = false;
+      seekConfirmed.current = true;
+      seekStartedAt.current = 0;
+      stopSeekRetry();
       clearProgressEverywhere(type, detail.id);
     }
     if (opts.server !== undefined) setServerIdx(opts.server);
     if (opts.season !== undefined) setSeasonNum(opts.season);
     if (opts.episode !== undefined) setEpisodeNum(opts.episode);
     seekSent.current = false;
+    if (seekTarget.current > 0) {
+      seekConfirmed.current = false;
+      seekStartedAt.current = 0;
+      stopSeekRetry();
+    }
     setStarted(true);
     setIsStarting(true);
     wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });

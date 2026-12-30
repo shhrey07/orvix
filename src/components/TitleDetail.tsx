@@ -114,6 +114,11 @@ export function TitleDetail({ detail, type }: { detail: MediaDetail; type: "movi
                     <Globe size={14} className="text-[#8f8f98]" /> {detail.original_language}
                   </span>
                 )}
+                {detail.hindiDub && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#ff5b5b]/15 text-[#ff8f8f] border border-[#ff5b5b]/30">
+                    Hindi Audio
+                  </span>
+                )}
               </div>
 
               {detail.genres?.length > 0 && (
