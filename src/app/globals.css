@@ -868,6 +868,52 @@ html.light .theme-icon-moon { opacity: 0; transform: rotate(60deg) scale(0.6); }
   filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.5));
   transform: scale(1.12);
 }
+.pet-flying {
+  filter: drop-shadow(0 12px 22px rgba(255, 133, 179, 0.35));
+}
+/* "Send home" pill shown while the cat is away from its footer spot. */
+.pet-home-btn {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  background: #f59e0b;
+  color: #1a1206;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid #fde68a;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  z-index: 82;
+  animation: hint-in 0.2s ease-out;
+}
+.pet-home-btn:hover {
+  background: #fbbf24;
+}
+.pet-home-btn-below {
+  bottom: auto;
+  top: calc(100% + 10px);
+}
+.pet-home-btn-below::after {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 7px;
+  height: 7px;
+  background: #f59e0b;
+  border-left: 1px solid #fde68a;
+  border-top: 1px solid #fde68a;
+  border-radius: 1px;
+}
 /* Hover hint tooltip (footer cat). */
 .pet-hint {
   position: absolute;
@@ -925,6 +971,81 @@ html.light .theme-icon-moon { opacity: 0; transform: rotate(60deg) scale(0.6); }
   white-space: nowrap;
   pointer-events: none;
   z-index: 80;
+}
+/* Cute paw prints left along the cat's walking trail. */
+.pet-paw {
+  position: fixed;
+  font-size: 15px;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 65;
+  transform: translate(-50%, -50%) rotate(var(--prot, 0deg));
+  filter: drop-shadow(0 2px 4px rgba(255, 133, 179, 0.35));
+  animation: paw-fade 1.4s ease-out forwards;
+}
+@keyframes paw-fade {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--prot, 0deg)) scale(0.4); }
+  18% { opacity: 0.95; transform: translate(-50%, -50%) rotate(var(--prot, 0deg)) scale(1.1); }
+  32% { opacity: 0.9; transform: translate(-50%, -50%) rotate(var(--prot, 0deg)) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--prot, 0deg)) scale(0.9) translateY(-6px); }
+}
+/* Cute house the cat comes home to. */
+.pet-house {
+  position: fixed;
+  display: grid;
+  place-items: center;
+  z-index: 72;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: house-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+}
+.pet-house-emoji {
+  font-size: 44px;
+  line-height: 1;
+  display: block;
+}
+.pet-house-spark {
+  position: absolute;
+  top: -6px;
+  right: -10px;
+  font-size: 16px;
+  animation: spark-twinkle 1.1s ease-in-out infinite;
+}
+@keyframes house-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.2); }
+  60% { opacity: 1; transform: translate(-50%, -50%) scale(1.16); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes spark-twinkle {
+  0%, 100% { opacity: 0.4; transform: scale(0.8) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1.15) rotate(12deg); }
+}
+/* The cat slipping inside: a happy little bounce. */
+.pet-house-in .pet-house-emoji {
+  animation: house-swallow 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes house-swallow {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.22) rotate(-6deg); }
+  65% { transform: scale(0.96) rotate(3deg); }
+  100% { transform: scale(1.06) rotate(0deg); }
+}
+/* The house popping away once the cat is home. */
+.pet-house-out {
+  animation: house-away 0.75s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+.pet-house-out .pet-house-spark {
+  animation: spark-burst 0.75s ease-out both;
+}
+@keyframes house-away {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(1.06); }
+  35% { opacity: 1; transform: translate(-50%, -50%) scale(1.24); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(0.2); }
+}
+@keyframes spark-burst {
+  0% { opacity: 1; transform: scale(1) rotate(0deg); }
+  100% { opacity: 0; transform: scale(2.4) rotate(60deg) translateY(-14px); }
 }
 
 /* ===== MOVIGATO DOCK BELT (BROWSE BY PLATFORM & FEATURED STUDIOS) ===== */
