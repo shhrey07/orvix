@@ -8,7 +8,7 @@ export function Footer() {
         <div className="grid grid-cols-2 md:grid-cols-12 gap-10 md:gap-8">
           <div className="col-span-2 md:col-span-5">
             <div className="mb-4">
-              <PetCatLogo compact />
+              <PetCatLogo compact draggable />
             </div>
             <p className="text-[#8f8f98] text-sm leading-7 max-w-sm">
               Discover movies, series, and anime worth your time. Switch anytime to{" "}

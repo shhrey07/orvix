@@ -5,6 +5,9 @@
  *  - Press/pet the cat  → synthesized "meow" + purr while held, happy eyes,
  *    floating hearts and a speech bubble. Pet count is remembered.
  *  - Press the ORVIX word → wiggles and goes to the home page.
+ *  - Footer cat (`draggable`) → hover shows a hint; tap to pet, or tap & hold
+ *    to pick the cat up and carry it anywhere on the screen. Real pointer travel
+ *    is counted in steps and a happy trill plays every 10th step.
  * All audio is generated with the Web Audio API, so there are no asset files.
  */
 
@@ -223,17 +226,79 @@ function stopPurr() {
   }
 }
 
+/**
+ * A happy rising "trill/chirp" — the sound cats make when pleased. Played as a
+ * reward every 10 steps while the user drags the cat around the screen.
+ */
+function playTrill() {
+  const ctx = getCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const master = ctx.createGain();
+  master.gain.value = 0.5;
+  master.connect(ctx.destination);
+
+  const base = 680 + Math.random() * 120;
+
+  // Bright sine that climbs, wrapped in a fast trill vibrato ("brrrrip").
+  const osc = ctx.createOscillator();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(base, t);
+  osc.frequency.exponentialRampToValueAtTime(base * 1.9, t + 0.34);
+  const vib = ctx.createOscillator();
+  vib.frequency.value = 30;
+  const vibGain = ctx.createGain();
+  vibGain.gain.value = 55;
+  vib.connect(vibGain);
+  vibGain.connect(osc.frequency);
+
+  // Soft octave-up shimmer for sweetness.
+  const osc2 = ctx.createOscillator();
+  osc2.type = "triangle";
+  osc2.frequency.setValueAtTime(base * 2, t);
+  osc2.frequency.exponentialRampToValueAtTime(base * 3.6, t + 0.34);
+  const g2 = ctx.createGain();
+  g2.gain.value = 0.28;
+
+  const env = ctx.createGain();
+  env.gain.setValueAtTime(0.0001, t);
+  env.gain.exponentialRampToValueAtTime(0.2, t + 0.05);
+  env.gain.setValueAtTime(0.2, t + 0.24);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+
+  osc.connect(env);
+  osc2.connect(g2);
+  g2.connect(env);
+  env.connect(master);
+
+  osc.start(t);
+  vib.start(t);
+  osc2.start(t);
+  const stop = t + 0.45;
+  osc.stop(stop);
+  vib.stop(stop);
+  osc2.stop(stop);
+}
+
 type Heart = { id: number; x: number; rot: number; delay: number };
 
 const MEOWS = ["Meow!", "Mrrp~", "Nyaa!", "Meooow~", "Purr~"];
 
+/** Hold duration (ms) that switches a tap into "drag the cat" mode. */
+const HOLD_TO_DRAG_MS = 350;
+/** Pixels of pointer travel that count as one "step". */
+const STEP_PX = 48;
+
 export function PetCatLogo({
   isAnime = false,
   compact = false,
+  draggable = false,
   onNavigate,
 }: {
   isAnime?: boolean;
   compact?: boolean;
+  /** Footer cat only: tap & hold lets you carry the cat anywhere on screen. */
+  draggable?: boolean;
   onNavigate?: () => void;
 }) {
   const [happy, setHappy] = useState(false);
@@ -242,10 +307,25 @@ export function PetCatLogo({
   const [bubble, setBubble] = useState<{ id: number; text: string } | null>(null);
   const [pets, setPets] = useState(0);
   const [wiggling, setWiggling] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  // Drag state (footer cat): the cat becomes a fixed-position free-roamer.
+  const [isFloating, setIsFloating] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [dragSteps, setDragSteps] = useState(0);
+  const [floatingPos, setFloatingPos] = useState({ x: 0, y: 0 });
+  const [catBox, setCatBox] = useState<{ w: number; h: number } | null>(null);
+
+  const catRef = useRef<HTMLSpanElement>(null);
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const petting = useRef(false);
   const heartId = useRef(0);
   const happyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragRef = useRef(false);
+  const grabOffset = useRef({ dx: 0, dy: 0 });
+  const lastPos = useRef({ x: 0, y: 0 });
+  const downPos = useRef({ x: 0, y: 0 });
+  const moveAccum = useRef(0);
+  const stepsRef = useRef(0);
 
   useEffect(() => {
     try {
@@ -276,7 +356,7 @@ export function PetCatLogo({
   const showBubble = useCallback((text: string) => {
     const id = Date.now();
     setBubble({ id, text });
-    setTimeout(() => setBubble((b) => (b && b.id === id ? null : b)), 1000);
+    setTimeout(() => setBubble((b) => (b && b.id === id ? null : b)), 1200);
   }, []);
 
   const flashHappy = useCallback((ms = 700) => {
@@ -297,26 +377,126 @@ export function PetCatLogo({
     });
   }, []);
 
-  // --- Cat press / pet interactions ---
-  const onCatDown = useCallback(() => {
-    petting.current = false;
-    setSquish(true);
-    holdTimer.current = setTimeout(() => {
-      // Held long enough → purring pet mode.
-      petting.current = true;
-      startPurr();
-      flashHappy(4000);
-      spawnHearts(2);
-      showBubble("Purrr~");
-    }, 320);
-  }, [flashHappy, spawnHearts, showBubble]);
+  // Keep the floating cat fully on-screen so it can always be grabbed again.
+  const clampPos = useCallback((x: number, y: number) => {
+    const w = catBox?.w ?? 40;
+    const h = catBox?.h ?? 20;
+    return {
+      x: Math.min(Math.max(0, x), Math.max(0, window.innerWidth - w)),
+      y: Math.min(Math.max(0, y), Math.max(0, window.innerHeight - h)),
+    };
+  }, [catBox]);
 
-  const onCatUp = useCallback(() => {
+  const enterDragMode = useCallback((x: number, y: number) => {
+    const el = catRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setCatBox({ w: rect.width, h: rect.height });
+    grabOffset.current = { dx: x - rect.left, dy: y - rect.top };
+    lastPos.current = { x, y };
+    moveAccum.current = 0;
+    stepsRef.current = 0;
+    setDragSteps(0);
+    setFloatingPos({ x: rect.left, y: rect.top });
+    dragRef.current = true;
+    setIsFloating(true);
+    setDragging(true);
+    setHovered(false);
+    setSquish(false);
+    flashHappy(1200);
+    showBubble("Up we go~");
+  }, [flashHappy, showBubble]);
+
+  // --- Pointer handlers ---
+  const onCatDown = useCallback((e: React.PointerEvent<HTMLSpanElement>) => {
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* capture optional */
+    }
+    downPos.current = { x: e.clientX, y: e.clientY };
+    setSquish(true);
+    const px = e.clientX;
+    const py = e.clientY;
+
+    if (draggable) {
+      // Tap & hold → pick the cat up and carry it anywhere.
+      holdTimer.current = setTimeout(() => {
+        holdTimer.current = null;
+        enterDragMode(px, py);
+      }, HOLD_TO_DRAG_MS);
+    } else {
+      // Nav cat: hold → purr.
+      petting.current = false;
+      holdTimer.current = setTimeout(() => {
+        holdTimer.current = null;
+        petting.current = true;
+        startPurr();
+        flashHappy(4000);
+        spawnHearts(2);
+        showBubble("Purrr~");
+      }, 320);
+    }
+  }, [draggable, enterDragMode, flashHappy, showBubble, spawnHearts]);
+
+  const onCatMove = useCallback((e: React.PointerEvent<HTMLSpanElement>) => {
+    const x = e.clientX;
+    const y = e.clientY;
+    if (!dragRef.current) {
+      // Moved too soon → this is a tap/scroll, cancel the hold-to-drag timer.
+      if (holdTimer.current) {
+        const dist = Math.hypot(x - downPos.current.x, y - downPos.current.y);
+        if (dist > 12) {
+          clearTimeout(holdTimer.current);
+          holdTimer.current = null;
+        }
+      }
+      return;
+    }
+    e.preventDefault();
+    const next = clampPos(x - grabOffset.current.dx, y - grabOffset.current.dy);
+    setFloatingPos(next);
+
+    // Count steps from real pointer travel; reward every 10th step.
+    const dist = Math.hypot(x - lastPos.current.x, y - lastPos.current.y);
+    lastPos.current = { x, y };
+    moveAccum.current += dist;
+    while (moveAccum.current >= STEP_PX) {
+      moveAccum.current -= STEP_PX;
+      stepsRef.current += 1;
+      setDragSteps(stepsRef.current);
+      if (stepsRef.current % 10 === 0) {
+        playTrill();
+        spawnHearts(3);
+        flashHappy(900);
+        showBubble(`${stepsRef.current} steps! ✨`);
+      }
+    }
+  }, [clampPos, flashHappy, showBubble, spawnHearts]);
+
+  const onCatUp = useCallback((e: React.PointerEvent<HTMLSpanElement>) => {
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      /* optional */
+    }
     if (holdTimer.current) {
       clearTimeout(holdTimer.current);
       holdTimer.current = null;
     }
     setSquish(false);
+
+    if (dragRef.current) {
+      // Drop the cat where it is; it keeps roaming from there.
+      dragRef.current = false;
+      setDragging(false);
+      const total = stepsRef.current;
+      bumpPets();
+      if (total >= 10) showBubble(`${total} steps, good job! 🐾`);
+      else if (total > 0) showBubble(`${total} steps`);
+      return;
+    }
+
     if (petting.current) {
       petting.current = false;
       stopPurr();
@@ -330,9 +510,11 @@ export function PetCatLogo({
       bumpPets();
       showBubble(pets >= 9 ? "Purrfection!" : MEOWS[pets % MEOWS.length]);
     }
-  }, [bumpPets, flashHappy, pets, spawnHearts, showBubble]);
+  }, [bumpPets, flashHappy, pets, showBubble, spawnHearts]);
 
   const onCatLeave = useCallback(() => {
+    setHovered(false);
+    if (dragRef.current) return; // pointer capture keeps the drag alive
     if (holdTimer.current) {
       clearTimeout(holdTimer.current);
       holdTimer.current = null;
@@ -346,55 +528,91 @@ export function PetCatLogo({
 
   return (
     <div className={cn("relative inline-flex items-center whitespace-nowrap select-none", compact ? "gap-2.5" : "gap-2.5")}>
-      {/* Pettable cat */}
-      <span
-        role="button"
-        tabIndex={0}
-        aria-label="Pet the Orvix cat"
-        title="Pet me!"
-        onPointerDown={onCatDown}
-        onPointerUp={onCatUp}
-        onPointerLeave={onCatLeave}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            playMeow();
-            flashHappy(650);
-            spawnHearts(3);
-            bumpPets();
-            showBubble("Meow!");
+      {/* Pettable cat (footer copy is also draggable) */}
+      <span className="relative inline-flex items-center justify-center align-middle">
+        {/* Reserve the cat's footprint while it roams elsewhere on screen. */}
+        {isFloating && catBox && (
+          <span aria-hidden="true" className="inline-block" style={{ width: catBox.w, height: catBox.h }} />
+        )}
+        <span
+          ref={catRef}
+          role="button"
+          tabIndex={0}
+          aria-label={draggable ? "Pet the Orvix cat, or tap and hold to move it" : "Pet the Orvix cat"}
+          title={draggable ? "Click to pet · Tap & hold to move" : "Pet me!"}
+          onPointerDown={onCatDown}
+          onPointerMove={onCatMove}
+          onPointerUp={onCatUp}
+          onPointerCancel={onCatUp}
+          onPointerEnter={() => setHovered(true)}
+          onPointerLeave={onCatLeave}
+          onContextMenu={(e) => e.preventDefault()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              playMeow();
+              flashHappy(650);
+              spawnHearts(3);
+              bumpPets();
+              showBubble("Meow!");
+            }
+          }}
+          style={
+            isFloating
+              ? {
+                  position: "fixed",
+                  left: floatingPos.x,
+                  top: floatingPos.y,
+                  zIndex: 70,
+                  touchAction: dragging ? "none" : "manipulation",
+                  cursor: dragging ? "grabbing" : "grab",
+                }
+              : { touchAction: "manipulation", cursor: "pointer" }
           }
-        }}
-        className={cn(
-          "relative pet-cat inline-flex items-center justify-center text-white outline-none",
-          squish && "pet-squish"
-        )}
-      >
-        <CatMark
-          happy={happy}
-          className={cn("h-auto shrink-0 text-white transition-transform duration-300", compact ? "w-9 md:w-10" : "w-10 md:w-11")}
-        />
-        {/* Floating hearts */}
-        {hearts.map((h) => (
-          <span
-            key={h.id}
-            aria-hidden="true"
-            className="pet-heart"
-            style={{
-              left: `calc(50% + ${h.x}px)`,
-              animationDelay: `${h.delay}s`,
-              ["--rot" as string]: `${h.rot}deg`,
-            }}
-          >
-            ♥
-          </span>
-        ))}
-        {/* Speech bubble */}
-        {bubble && (
-          <span key={bubble.id} aria-hidden="true" className="pet-bubble">
-            {bubble.text}
-          </span>
-        )}
+          className={cn(
+            "pet-cat inline-flex items-center justify-center text-white outline-none",
+            squish && "pet-squish",
+            dragging && "pet-dragging"
+          )}
+        >
+          <CatMark
+            happy={happy || dragging}
+            className={cn("h-auto shrink-0 text-white transition-transform duration-300", compact ? "w-9 md:w-10" : "w-10 md:w-11")}
+          />
+          {/* Floating hearts */}
+          {hearts.map((h) => (
+            <span
+              key={h.id}
+              aria-hidden="true"
+              className="pet-heart"
+              style={{
+                left: `calc(50% + ${h.x}px)`,
+                animationDelay: `${h.delay}s`,
+                ["--rot" as string]: `${h.rot}deg`,
+              }}
+            >
+              ♥
+            </span>
+          ))}
+          {/* Speech bubble */}
+          {bubble && (
+            <span key={bubble.id} aria-hidden="true" className="pet-bubble">
+              {bubble.text}
+            </span>
+          )}
+          {/* Hover hint (footer cat only) */}
+          {draggable && hovered && !dragging && (
+            <span className="pet-hint" role="tooltip">
+              Click to pet · Tap & hold to move the cat anywhere on the screen
+            </span>
+          )}
+          {/* Live step counter while dragging */}
+          {dragging && (
+            <span className="pet-steps" aria-hidden="true">
+              {dragSteps} {dragSteps === 1 ? "step" : "steps"} 🐾
+            </span>
+          )}
+        </span>
       </span>
 
       {/* ORVIX / ANIORVIX word → home */}
@@ -421,7 +639,7 @@ export function PetCatLogo({
       </Link>
 
       {/* Pet counter easter egg */}
-      {pets >= 5 && (
+      {pets >= 5 && !isFloating && (
         <span
           className="absolute -bottom-4 left-0 text-[9px] font-bold tracking-widest uppercase text-[#ff85b3]/70"
           aria-hidden="true"
