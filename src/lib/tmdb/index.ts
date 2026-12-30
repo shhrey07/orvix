@@ -8,12 +8,23 @@ import {
 import { enrichEnglishTitles, fetchAniListAnime } from "@/lib/anime/english";
 import { hasHindiAudio, southHindiByIds, southHindiCatalog, TRENDING_SOUTH_IDS } from "@/lib/catalog/southHindi";
 import { hasEnglishHindiDub, hindiDubCatalog } from "@/lib/catalog/hindiDub";
+import { hindiStatus } from "@/lib/catalog/hindiVerified";
 import type { Genre, MediaDetail, MediaItem, MediaListResponse, PersonDetail, WatchProvidersResponse, SeasonDetail, ProviderOption } from "@/types/tmdb";
+
+/**
+ * Drop the Hindi dub entirely for titles we checked and found have no Hindi
+ * audio track — removes the badge, the dub row entry and the dub server.
+ */
+function applyHindiStatus<T extends MediaItem>(item: T): T {
+  if (hindiStatus(item.id) !== "no") return item;
+  return { ...item, hindiDub: false, dubbed: false };
+}
 
 function withHindiAudio<T extends MediaItem>(item: T): T {
   const south = hasHindiAudio(item.id);
   const dubbed = hasEnglishHindiDub(item.id);
   if (!south && !dubbed) return item;
+  if (hindiStatus(item.id) === "no") return { ...item, hindiDub: false, dubbed: false };
   const langs = [item.original_language || "en"];
   if (!langs.includes("hi")) langs.push("hi");
   return { ...item, hindiDub: true, dubbed: dubbed && !south, audioLanguages: langs };
@@ -23,10 +34,14 @@ function tagHindiAudio(items: MediaItem[]): MediaItem[] {
   return items.map(withHindiAudio);
 }
 
+function stripNoHindi(items: MediaItem[]): MediaItem[] {
+  return items.filter((i) => hindiStatus(i.id) !== "no").map(applyHindiStatus);
+}
+
 // Surface the top trending South Hindi hits inside the main trending row.
 function withTrendingSouth(items: MediaItem[]): MediaItem[] {
   const seen = new Set(items.map((i) => i.id));
-  const south = southHindiByIds(TRENDING_SOUTH_IDS, "movie").filter((i) => !seen.has(i.id));
+  const south = stripNoHindi(southHindiByIds(TRENDING_SOUTH_IDS, "movie").filter((i) => !seen.has(i.id)));
   return [...south.slice(0, 8), ...items];
 }
 
@@ -97,11 +112,11 @@ export const data = {
     topRated: MediaItem[];
     genres: Genre[];
   }> {
-    const southHindi = southHindiCatalog(1, 20).results;
-    const southClassics = southHindiCatalog(1, 16, "classics").results;
-    const southSeries = southHindiCatalog(1, 9, "tv").results;
-    const hindiDubbedMovies = hindiDubCatalog(1, 20, "movie").results;
-    const hindiDubbedSeries = hindiDubCatalog(1, 12, "tv").results;
+    const southHindi = stripNoHindi(southHindiCatalog(1, 20).results);
+    const southClassics = stripNoHindi(southHindiCatalog(1, 16, "classics").results);
+    const southSeries = stripNoHindi(southHindiCatalog(1, 9, "tv").results);
+    const hindiDubbedMovies = stripNoHindi(hindiDubCatalog(1, 20, "movie").results);
+    const hindiDubbedSeries = stripNoHindi(hindiDubCatalog(1, 12, "tv").results);
     if (!isLive()) {
       const [hero, trending, popularMovies, popularTv, upcoming, nowPlaying, topRated, genres] = await Promise.all([
         catalogList({ sort: "trending", perPage: 14 }),
@@ -161,11 +176,13 @@ export const data = {
   },
 
   async southHindi(page = 1, perPage = 30, kind: "movie" | "tv" | "classics" = "movie"): Promise<MediaListResponse> {
-    return southHindiCatalog(page, perPage, kind);
+    const res = southHindiCatalog(page, perPage, kind);
+    return { ...res, results: stripNoHindi(res.results) };
   },
 
   async hindiDubbed(page = 1, perPage = 30, kind: "movie" | "tv" = "movie"): Promise<MediaListResponse> {
-    return hindiDubCatalog(page, perPage, kind);
+    const res = hindiDubCatalog(page, perPage, kind);
+    return { ...res, results: stripNoHindi(res.results) };
   },
 
   async browse(
