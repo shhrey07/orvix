@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   ChevronDown,
   RotateCcw,
+  AlertTriangle,
 } from "lucide-react";
 import type { MediaDetail, SeasonDetail } from "@/types/tmdb";
 import { getServers } from "@/lib/streams/servers";
@@ -87,6 +88,7 @@ export function WatchPlayer({
   const [isStarting, setIsStarting] = useState(false);
   const [resumeAt, setResumeAt] = useState(Math.max(0, Math.floor(initialResume)));
   const [noticeOpen, setNoticeOpen] = useState(false);
+  const [limitHit, setLimitHit] = useState<string | null>(null);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -271,6 +273,13 @@ export function WatchPlayer({
           commit(positionRef.current, durationRef.current, true);
           return;
         }
+        if (ev === "error") {
+          const msg = typeof d.info === "string" ? d.info : "";
+          // The embed rate-limits per connection (IP). Surface a friendly
+          // fallback instead of leaving the viewer stuck.
+          if (/limit/i.test(msg) || /rate/i.test(msg)) setLimitHit(msg || "Play limit reached");
+          return;
+        }
         if (ev === "ended") {
           clearProgressEverywhere(type, detail.id, type === "tv" ? seasonNum : undefined, type === "tv" ? episodeNum : undefined);
           setResumeAt(0);
@@ -330,6 +339,7 @@ export function WatchPlayer({
   };
 
   const startPlayback = (opts: { server?: number; season?: number; episode?: number; fromStart?: boolean } = {}) => {
+    setLimitHit(null);
     if (opts.fromStart) {
       setResumeAt(0);
       seekTarget.current = 0;
@@ -495,6 +505,33 @@ export function WatchPlayer({
           )}
         </div>
 
+        {/* Rate-limit fallback: the embed throttles per connection (IP). */}
+        {limitHit && (
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-2xl border border-[#ff8b6b]/35 bg-[#2a1410]/70 p-4">
+            <div className="flex items-start gap-3 flex-1">
+              <AlertTriangle size={18} className="text-[#ff9f7a] shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-bold text-white">This server hit its play limit</p>
+                <p className="text-xs text-[#e2b7a8] mt-0.5 leading-relaxed">
+                  The third-party source rate-limits playback per connection (your IP). Switch to another
+                  server below — Orvix Ultra, Relay and Swift use different sources — or wait a few minutes.
+                  Watching over mobile data / another network also resets the limit.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                const cur = availableServers[serverIdx]?.id;
+                const i = availableServers.findIndex((s) => s.id !== cur && !s.hindi && s.kind === "embed");
+                startPlayback({ server: i >= 0 ? i : (serverIdx + 1) % availableServers.length });
+              }}
+              className="shrink-0 h-9 px-4 rounded-xl bg-white text-black text-xs font-bold hover:bg-[#e8e8ee] transition-colors"
+            >
+              Try another server
+            </button>
+          </div>
+        )}
+
         {/* Server selector */}
         <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-2xl bg-[#111113] border border-white/10">
           <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#8f8f98]">
@@ -596,10 +633,11 @@ export function WatchPlayer({
             </div>
             <ul className="space-y-2.5 text-[13px] leading-relaxed text-[#b9b9c4]">
               <li>
-                Orvix plays through <strong className="text-white">third-party embeds</strong>. Ads, and
-                occasionally a temporary &quot;play limit reached&quot; message, can appear inside the player —
-                those come from the embed, not from Orvix. Switching server or retrying after a minute usually
-                fixes it.
+                Orvix plays through <strong className="text-white">third-party embeds</strong>. They
+                rate-limit playback <strong className="text-white">per connection (IP)</strong>, so a busy
+                network can show a temporary &quot;play limit reached&quot;. If that happens, switch to another
+                server (Orvix Ultra / Relay / Swift use different sources) or wait a few minutes. Ads come from
+                the embed too, not from Orvix.
               </li>
               <li>
                 Not every South Indian or English title has a Hindi dub. If a title has no Hindi track we
