@@ -48,7 +48,9 @@ export default async function HindiDubsPage({
           </div>
           <h1 className="mt-4 text-3xl font-black tracking-tight text-white md:text-5xl">Hindi Dubbed Movies &amp; Series</h1>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-[#c7c3bb] md:text-base">
-            Browse Hindi-audio releases listed by HDHub4u. A listing link opens its source page; the Orvix Nation player is shown separately only when that title&apos;s Hindi track has been verified.
+            Browse Hindi-audio releases listed by HDHub4u. Open any listing inside Orvix; if Orvix has a
+            server-verified Hindi track for that title, you get a <strong>Play Hindi on Orvix</strong> button.
+            Titles that are not verified yet stay in the catalog with a source link instead of being hidden.
           </p>
         </header>
 
