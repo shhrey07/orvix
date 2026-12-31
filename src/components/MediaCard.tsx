@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Star, Play } from "lucide-react";
+import { AudioLines, Star, Play } from "lucide-react";
 import { useState } from "react";
 import type { MediaItem } from "@/types/tmdb";
 import { IMG, getTitle, getYear } from "@/lib/tmdb/config";
@@ -28,12 +28,13 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
   const rating = item.vote_average && item.vote_average > 0 ? item.vote_average.toFixed(1) : null;
   const href = `/${mediaType}/${item.id}`;
   const isAnime = variant === "anime";
+  const hasHindiAudio = Boolean(item.hindiDub || item.dubbed);
 
   return (
     <Link href={href} className="group block min-w-0 outline-none" aria-label={`Open ${title}`}>
       <div className={cn(
         "relative w-full aspect-[2/3] overflow-hidden rounded-[12px] bg-[#111113] border transition-all duration-300 group-hover:border-white/25 group-hover:-translate-y-0.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)]",
-        item.dubbed ? "border-[#f59e0b]/40" : "border-white/[0.08]"
+        hasHindiAudio ? "border-[#f59e0b]/50" : "border-white/[0.08]"
       )}>
         {poster ? (
           <Image
@@ -58,17 +59,9 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
           </div>
         )}
 
-        {/* Distinct dubbed poster badge for English titles with a Hindi dub */}
-        {item.dubbed && (
-          <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold tracking-wide bg-[#f59e0b] text-black shadow border border-[#fde68a]/60">
-            HINDI DUB
-          </span>
-        )}
-
-        {/* Hindi audio badge for South Indian titles */}
-        {item.hindiDub && !item.dubbed && (
-          <span className="absolute bottom-2 left-2 z-10 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide bg-[#ff5b5b]/90 text-white backdrop-blur-sm border border-white/20 shadow">
-            HINDI
+        {hasHindiAudio && (
+          <span className="absolute top-2 left-2 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] sm:text-[11px] font-extrabold tracking-wide bg-[#fbbf24] text-[#17110a] shadow-[0_2px_12px_rgba(0,0,0,0.45)] border border-[#fde68a]">
+            <AudioLines size={13} strokeWidth={2.6} /> HINDI DUB
           </span>
         )}
 

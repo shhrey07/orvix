@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { Star, Calendar, Clock, Tv, Globe, ArrowLeft } from "lucide-react";
+import { AudioLines, Star, Calendar, Clock, Tv, Globe, ArrowLeft } from "lucide-react";
 import type { MediaDetail } from "@/types/tmdb";
 import { IMG, getTitle, formatRuntime } from "@/lib/tmdb/config";
 import { formatDate, cn } from "@/lib/utils";
@@ -139,14 +139,10 @@ export function TitleDetail({
                     <Globe size={14} className="text-[#8f8f98]" /> {detail.original_language}
                   </span>
                 )}
-                {showDub && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#f59e0b]/15 text-[#fcd34d] border border-[#f59e0b]/40">
-                    Hindi Dub Available
-                  </span>
-                )}
-                {showHindi && !showDub && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wide bg-[#ff5b5b]/15 text-[#ff8f8f] border border-[#ff5b5b]/30">
-                    Hindi Audio
+                {showHindi && (
+                  <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-[12px] font-extrabold uppercase tracking-wide bg-[#fbbf24] text-[#17110a] border border-[#fde68a] shadow-md">
+                    <AudioLines size={15} strokeWidth={2.6} />
+                    {showDub ? "Hindi Dub Available" : "Hindi Audio Available"}
                   </span>
                 )}
               </div>

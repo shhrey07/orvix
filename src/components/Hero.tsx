@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Play, Plus, Star, Info, ChevronRight } from "lucide-react";
+import { AudioLines, Play, Plus, Star, Info, ChevronRight } from "lucide-react";
 import type { MediaItem } from "@/types/tmdb";
 import { IMG, getTitle, getYear, formatRuntime } from "@/lib/tmdb/config";
 import { cn } from "@/lib/utils";
@@ -103,6 +103,12 @@ export function Hero({
               >
                 <Play size={10} className="fill-current" />
                 {badge}
+              </span>
+            )}
+
+            {current.hindiDub && (
+              <span className="inline-flex items-center gap-2 rounded-full border border-[#fde68a] bg-[#fbbf24] px-3.5 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.12em] text-[#17110a] shadow-lg">
+                <AudioLines size={15} strokeWidth={2.6} /> Hindi Dub Available
               </span>
             )}
 
