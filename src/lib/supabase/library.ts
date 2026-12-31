@@ -92,9 +92,13 @@ export async function saveProgress(
 ) {
   if (!hasSupabaseEnv() || p.percent < 1 || p.percent > 98) return;
   const sb = createClient();
+  const key = type === "tv" && p.season && p.episode
+    ? `tv:${item.id}:s${p.season}e${p.episode}`
+    : `${type}:${item.id}`;
   const { error } = await sb.from("progress").upsert(
     {
       ...toRow(userId, type, item),
+      progress_key: key,
       season: p.season ?? null,
       episode: p.episode ?? null,
       position: p.position,
@@ -102,7 +106,7 @@ export async function saveProgress(
       percent: p.percent,
       updated_at: new Date().toISOString(),
     },
-    { onConflict: "user_id,media_type,media_id" }
+    { onConflict: "user_id,progress_key" }
   );
   if (error) console.error("progress", error.message);
 }

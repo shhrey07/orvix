@@ -137,11 +137,20 @@ export function clearProgressEverywhere(
   clearLocalProgress(type, id, season, episode);
   if (!hasSupabaseEnv()) return;
   const sb = createClient();
-  void sb.auth.getUser().then(({ data }) => {
+  void sb.auth.getUser().then(async ({ data }) => {
     if (!data.user) return;
-    let q = sb.from("progress").delete().eq("user_id", data.user.id).eq("media_type", type).eq("media_id", id);
-    if (season && episode) q = q.eq("season", season).eq("episode", episode);
-    void q;
+    const key = progressKey(type, id, season, episode);
+    const { error } = await sb
+      .from("progress")
+      .delete()
+      .eq("user_id", data.user.id)
+      .eq("progress_key", key);
+    if (error) {
+      // Backward-compatible fallback for projects that have not run the progress migration yet.
+      let q = sb.from("progress").delete().eq("user_id", data.user.id).eq("media_type", type).eq("media_id", id);
+      if (season && episode) q = q.eq("season", season).eq("episode", episode);
+      await q;
+    }
   });
 }
 
@@ -188,12 +197,28 @@ export async function persistProgress(input: ProgressInput): Promise<ProgressIte
     const sb = createClient();
     const { data } = await sb.auth.getUser();
     if (data.user) {
-      // `server` is a local-only hint; keep the DB payload to known columns.
-      const { server: _server, ...dbRow } = row;
-      void _server;
+      // `server` and local row id are client-only fields. Use a deterministic
+      // progress_key so TV episode progress does not overwrite the whole series.
+      const progressKeyValue = progressKey(row.media_type, row.media_id, row.season, row.episode);
       void sb.from("progress").upsert(
-        { ...dbRow, user_id: data.user.id, updated_at: new Date().toISOString() },
-        { onConflict: "user_id,media_type,media_id" }
+        {
+          user_id: data.user.id,
+          progress_key: progressKeyValue,
+          media_type: row.media_type,
+          media_id: row.media_id,
+          season: row.season,
+          episode: row.episode,
+          position: row.position,
+          duration: row.duration,
+          percent: row.percent,
+          title: row.title,
+          poster_path: row.poster_path,
+          backdrop_path: row.backdrop_path,
+          vote_average: row.vote_average,
+          year: row.year,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "user_id,progress_key" }
       );
     }
   }

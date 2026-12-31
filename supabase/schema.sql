@@ -68,13 +68,13 @@ create table if not exists public.progress (
   position numeric(12,2) not null default 0,
   duration numeric(12,2) not null default 0,
   percent numeric(5,2) not null default 0,
+  progress_key text,
   title text not null,
   poster_path text,
   backdrop_path text,
   vote_average numeric(3,1),
   year text,
-  updated_at timestamptz not null default now(),
-  unique (user_id, media_type, media_id)
+  updated_at timestamptz not null default now()
 );
 
 alter table public.progress enable row level security;
@@ -85,4 +85,5 @@ create policy "Users manage own progress" on public.progress
 create index if not exists favorites_user_idx on public.favorites(user_id);
 create index if not exists watchlist_user_idx on public.watchlist(user_id);
 create index if not exists history_user_idx on public.history(user_id, last_seen_at desc);
+create unique index if not exists progress_user_key_idx on public.progress(user_id, progress_key);
 create index if not exists progress_user_idx on public.progress(user_id, updated_at desc);

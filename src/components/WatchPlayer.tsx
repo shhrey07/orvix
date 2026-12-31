@@ -14,6 +14,7 @@ import {
   ChevronDown,
   RotateCcw,
   AlertTriangle,
+  Users,
 } from "lucide-react";
 import type { MediaDetail, SeasonDetail } from "@/types/tmdb";
 import { getServers } from "@/lib/streams/servers";
@@ -25,6 +26,7 @@ import {
   getLocalProgressFor,
   persistProgress,
 } from "@/lib/progress/local";
+import { WatchTogether, type WatchSyncPayload } from "@/components/WatchTogether";
 
 export function WatchPlayer({
   detail,
@@ -89,6 +91,7 @@ export function WatchPlayer({
   const [resumeAt, setResumeAt] = useState(Math.max(0, Math.floor(initialResume)));
   const [noticeOpen, setNoticeOpen] = useState(false);
   const [limitHit, setLimitHit] = useState<string | null>(null);
+  const [togetherOpen, setTogetherOpen] = useState(false);
 
   const wrapRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -102,6 +105,7 @@ export function WatchPlayer({
   const lastSave = useRef(0);
   const lastSavedPos = useRef(0);
   const autoStarted = useRef(false);
+  const playingRef = useRef(false);
 
   const active = availableServers[serverIdx] || availableServers[0];
   const src =
@@ -116,6 +120,7 @@ export function WatchPlayer({
   const loadKey = `${src}-${reloadKey}`;
   const title = getTitle(detail);
   const backdrop = IMG.backdrop(detail.backdrop_path, "w1280");
+  const mediaKey = `${type}:${detail.id}`;
 
   const goFullscreen = () => {
     try {
@@ -143,6 +148,21 @@ export function WatchPlayer({
 
   // Embeds initialize asynchronously; retry the exact-timestamp seek until the
   // player reports it reached the saved position (or a short timeout expires).
+  const postPlayerCommand = (command: "play" | "pause") => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { source: "bingeapi_player_command", command },
+        "*"
+      );
+      iframeRef.current?.contentWindow?.postMessage(
+        { type: command === "play" ? "embedheaven:play" : "embedheaven:pause" },
+        "*"
+      );
+    } catch {
+      /* cross-origin */
+    }
+  };
+
   const sendSeek = () => {
     const target = seekTarget.current;
     if (target <= 0 || seekConfirmed.current || !iframeRef.current?.contentWindow) return;
@@ -269,8 +289,13 @@ export function WatchPlayer({
           if (durationRef.current > 0) commit(info, durationRef.current, true);
           return;
         }
-        if (ev === "pause" && durationRef.current > 0 && positionRef.current > 0) {
-          commit(positionRef.current, durationRef.current, true);
+        if (ev === "play") {
+          playingRef.current = true;
+          return;
+        }
+        if (ev === "pause") {
+          playingRef.current = false;
+          if (durationRef.current > 0 && positionRef.current > 0) commit(positionRef.current, durationRef.current, true);
           return;
         }
         if (ev === "error") {
@@ -281,6 +306,7 @@ export function WatchPlayer({
           return;
         }
         if (ev === "ended") {
+          playingRef.current = false;
           clearProgressEverywhere(type, detail.id, type === "tv" ? seasonNum : undefined, type === "tv" ? episodeNum : undefined);
           setResumeAt(0);
           seekTarget.current = 0;
@@ -290,6 +316,7 @@ export function WatchPlayer({
       // Generic embed postMessage format fallback.
       const pos = typeof d.currentTime === "number" ? d.currentTime : typeof d.position === "number" ? d.position : null;
       const dur = typeof d.duration === "number" ? d.duration : null;
+      if (typeof d.playing === "boolean") playingRef.current = d.playing;
       if (pos !== null && dur !== null && dur > 0) {
         positionRef.current = pos;
         commit(pos, dur);
@@ -338,7 +365,7 @@ export function WatchPlayer({
     }
   };
 
-  const startPlayback = (opts: { server?: number; season?: number; episode?: number; fromStart?: boolean } = {}) => {
+  const startPlayback = (opts: { server?: number; season?: number; episode?: number; position?: number; fromStart?: boolean } = {}) => {
     setLimitHit(null);
     if (opts.fromStart) {
       setResumeAt(0);
@@ -358,7 +385,14 @@ export function WatchPlayer({
       const nextSeason = opts.season ?? seasonNum;
       const nextEpisode = opts.episode ?? episodeNum;
       const saved = getLocalProgressFor(type, detail.id, nextSeason, nextEpisode);
-      seekTarget.current = saved && saved.position > 0 ? Math.floor(saved.position) : 0;
+      seekTarget.current = opts.position !== undefined
+        ? Math.max(0, Math.floor(opts.position))
+        : saved && saved.position > 0
+          ? Math.floor(saved.position)
+          : 0;
+      setResumeAt(seekTarget.current);
+    } else if (opts.position !== undefined) {
+      seekTarget.current = Math.max(0, Math.floor(opts.position));
       setResumeAt(seekTarget.current);
     } else if (opts.server !== undefined && positionRef.current > 0) {
       // Server switch: carry the current playback position over so the new
@@ -374,6 +408,7 @@ export function WatchPlayer({
       stopSeekRetry();
     }
     setStarted(true);
+    playingRef.current = true;
     setIsStarting(true);
     wrapRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -390,18 +425,75 @@ export function WatchPlayer({
     startPlayback({ server: (serverIdx + 1) % availableServers.length });
   };
 
-  const loadSeason = async (num: number) => {
+  useEffect(() => {
+    const room = new URLSearchParams(window.location.search).get("room")
+      ?.replace(/[^A-Z0-9]/gi, "")
+      .toUpperCase()
+      .slice(0, 8);
+    if (room) setTogetherOpen(true);
+  }, []);
+
+  const handleRoomSync = (sync: WatchSyncPayload) => {
+    const serverIdxFromSync = sync.server
+      ? availableServers.findIndex((server) => server.id === sync.server)
+      : -1;
+
+    if (type === "tv" && sync.season && sync.episode) {
+      if (sync.season !== seasonNum) {
+        if (serverIdxFromSync >= 0) setServerIdx(serverIdxFromSync);
+        void loadSeason(sync.season, sync.episode, sync.position);
+        playingRef.current = sync.playing;
+        window.setTimeout(() => postPlayerCommand(sync.playing ? "play" : "pause"), 150);
+        return;
+      }
+      if (sync.episode !== episodeNum) {
+        startPlayback({
+          episode: sync.episode,
+          position: sync.position,
+          server: serverIdxFromSync >= 0 ? serverIdxFromSync : undefined,
+        });
+        playingRef.current = sync.playing;
+        postPlayerCommand(sync.playing ? "play" : "pause");
+        return;
+      }
+    }
+
+    if (serverIdxFromSync >= 0 && serverIdxFromSync !== serverIdx) {
+      startPlayback({ server: serverIdxFromSync, position: sync.position });
+    } else if (started) {
+      if (Math.abs(positionRef.current - sync.position) > 2) {
+        seekTarget.current = Math.max(0, Math.floor(sync.position));
+        seekConfirmed.current = false;
+        seekSent.current = false;
+        seekStartedAt.current = 0;
+        setResumeAt(seekTarget.current);
+        stopSeekRetry();
+        window.setTimeout(sendSeek, 50);
+      }
+    } else {
+      startPlayback({ position: sync.position });
+    }
+
+    if (sync.playing !== playingRef.current) {
+      playingRef.current = sync.playing;
+      postPlayerCommand(sync.playing ? "play" : "pause");
+    }
+  };
+
+  const loadSeason = async (num: number, episodeOverride?: number, positionOverride?: number) => {
     setSeasonNum(num);
     try {
       const res = await fetch(`/api/season?id=${detail.id}&season=${num}`);
       if (res.ok) {
         const data = (await res.json()) as SeasonDetail;
         setSeason(data);
-        const firstEp = data.episodes?.[0]?.episode_number || 1;
-        startPlayback({ season: num, episode: firstEp });
+        const firstEp = episodeOverride ?? data.episodes?.[0]?.episode_number ?? 1;
+        startPlayback({ season: num, episode: firstEp, position: positionOverride });
+      } else {
+        startPlayback({ season: num, episode: episodeOverride ?? 1, position: positionOverride });
       }
     } catch {
-      startPlayback({ season: num, episode: 1 });
+      startPlayback({ season: num, episode: episodeOverride ?? 1, position: positionOverride });
     }
   };
 
@@ -436,6 +528,13 @@ export function WatchPlayer({
                 <RefreshCw size={15} /> Switch Server
               </button>
             )}
+            <button
+              onClick={() => setTogetherOpen(true)}
+              className="btn"
+              aria-label="Watch Together"
+            >
+              <Users size={15} /> Watch Together
+            </button>
             <button onClick={goFullscreen} className="btn round" aria-label="Fullscreen">
               <Maximize2 size={16} />
             </button>
@@ -623,6 +722,23 @@ export function WatchPlayer({
           </div>
         )}
       </div>
+
+      <WatchTogether
+        open={togetherOpen}
+        onClose={() => setTogetherOpen(false)}
+        mediaKey={mediaKey}
+        type={type}
+        mediaId={detail.id}
+        title={title}
+        season={type === "tv" ? seasonNum : undefined}
+        episode={type === "tv" ? episodeNum : undefined}
+        server={active?.id}
+        getPosition={() => positionRef.current}
+        getDuration={() => durationRef.current}
+        isStarted={() => started}
+        getPlaying={() => playingRef.current}
+        onSync={handleRoomSync}
+      />
 
       {noticeOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">

@@ -63,4 +63,5 @@ export interface ProgressItem {
   year: string | null;
   updated_at: string;
   server?: string | null;
+  progress_key?: string | null;
 }
