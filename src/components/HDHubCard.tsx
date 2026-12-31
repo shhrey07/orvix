@@ -18,6 +18,15 @@ function displayTitle(raw: string) {
   return { title: raw.split(/\s(?:WEB[- ]?DL|DS4K|BluRay|HDRip|Hindi\s*\()/i)[0].trim(), year: "" };
 }
 
+function identity(url: string) {
+  try {
+    const u = new URL(url);
+    return u.pathname.split("/").filter(Boolean).pop() || "";
+  } catch {
+    return "";
+  }
+}
+
 function safeHttpsUrl(value: string, hostname: string) {
   try {
     const url = new URL(value);
@@ -36,12 +45,10 @@ export function HDHubCard({ item }: { item: HDHubEntry }) {
 
   return (
     <article className="group block min-w-0">
-      <a
-        href={source}
-        target="_blank"
-        rel="noopener noreferrer"
+      <Link
+        href={`/source/${identity(item.source_url)}`}
         className="block outline-none"
-        aria-label={`Open ${meta.title} ${isVoiceOver ? "Hindi voiceover" : "Hindi dub"} on HDHub4u`}
+        aria-label={`Open ${meta.title} ${isVoiceOver ? "Hindi voiceover" : "Hindi dub"} on Orvix`}
       >
         <div className="relative aspect-[2/3] overflow-hidden rounded-[12px] border border-[#f59e0b]/50 bg-[#111113] shadow-[0_12px_32px_rgba(0,0,0,0.45)] transition-all duration-300 group-hover:-translate-y-0.5 group-hover:border-[#fde68a]">
           {poster ? (
@@ -66,7 +73,7 @@ export function HDHubCard({ item }: { item: HDHubEntry }) {
             </span>
           </div>
         </div>
-      </a>
+      </Link>
       <div className="mt-2.5 px-0.5">
         <h3 className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-white/95 transition-colors group-hover:text-white">
           {meta.title}

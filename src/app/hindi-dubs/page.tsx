@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AudioLines, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { HDHubCard } from "@/components/HDHubCard";
 import { getHDHubCandidates } from "@/lib/catalog/hdhub4uIndex";
+import { TMDB_IMAGE } from "@/lib/tmdb/config";
+import { api, safe } from "@/lib/tmdb/client";
 
 const PAGE_SIZE = 30;
 const releaseYear = (title: string) => {
@@ -10,6 +12,40 @@ const releaseYear = (title: string) => {
   return (value.startsWith("19") || value.startsWith("20")) && /^[0-9]{4}$/.test(value) ? Number(value) : 0;
 };
 const prettyCategory = (value: string) => value.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+function parseListingTitle(raw: string) {
+  const movie = raw.match(/^(.+?)\s+\(((?:19|20)\d{2})\)/);
+  if (movie) return { title: movie[1].trim(), year: movie[2], kind: "movie" as const };
+  const series = raw.match(/^(.+?)\s+\((Season\s+\d+|S\d+)/i);
+  if (series) return { title: series[1].trim(), year: "", kind: "tv" as const };
+  return {
+    title: raw.split(/\s(?:WEB[- ]?DL|DS4K|BluRay|HDRip|DVDRip|Hindi\s*\()/i)[0].replace(/\s*\[.*$/, "").trim(),
+    year: "",
+    kind: /season|series|web[- ]?series|episode|s[0-9]{1,2}/i.test(raw) ? "tv" as const : "movie" as const,
+  };
+}
+
+async function posterFor(item: { title: string; categories: string[]; poster_url: string }) {
+  if (item.poster_url) return item.poster_url;
+  const parsed = parseListingTitle(item.title);
+  if (!parsed.title) return "";
+  const year = parsed.year ? Number(parsed.year) : undefined;
+  const primary = parsed.kind === "tv" ? api.searchTv : api.searchMovies;
+  const fallback = parsed.kind === "tv" ? api.searchMovies : api.searchTv;
+  const empty = { page: 1, results: [], total_pages: 0, total_results: 0 };
+  let res = await safe(primary(parsed.title, 1), empty);
+  let results = res.results || [];
+  if (!results.length) {
+    res = await safe(fallback(parsed.title, 1), empty);
+    results = res.results || [];
+  }
+  const match = results.find((r) => {
+    const date = ((r as { release_date?: string; first_air_date?: string }).release_date || (r as { release_date?: string; first_air_date?: string }).first_air_date || "");
+    return !year || date.startsWith(String(year));
+  }) || results[0];
+  const path = (match as { poster_path?: string | null } | undefined)?.poster_path;
+  return path ? `${TMDB_IMAGE}/w500${path}` : "";
+}
 
 export default async function HindiDubsPage({
   searchParams,
@@ -29,7 +65,15 @@ export default async function HindiDubsPage({
   const verifiedOrvixCount = new Set(filtered.flatMap((item) => item.tmdb ? [`${item.tmdb.media_type}:${item.tmdb.id}`] : [])).size;
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const page = Math.max(1, Math.min(pageCount, Number.parseInt(params.page || "1", 10) || 1));
-  const visible = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const slice = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const visible: typeof slice = [];
+  for (let i = 0; i < slice.length; i += 6) {
+    const chunk = slice.slice(i, i + 6);
+    // Resolve posters in small batches to avoid TMDB rate limits.
+    // eslint-disable-next-line no-await-in-loop
+    const resolved = await Promise.all(chunk.map(async (item) => ({ ...item, poster_url: (await posterFor(item)) || item.poster_url })));
+    visible.push(...resolved);
+  }
   const pageHref = (target: number) => {
     const next = new URLSearchParams();
     if (query) next.set("q", params.q || "");
@@ -48,7 +92,9 @@ export default async function HindiDubsPage({
           </div>
           <h1 className="mt-4 text-3xl font-black tracking-tight text-white md:text-5xl">Hindi Dubbed Movies &amp; Series</h1>
           <p className="mt-3 max-w-3xl text-sm leading-6 text-[#c7c3bb] md:text-base">
-            Browse Hindi-audio releases listed by HDHub4u. A listing link opens its source page; the Orvix Nation player is shown separately only when that title&apos;s Hindi track has been verified.
+            Browse Hindi-audio releases. Open any listing inside Orvix; if Orvix has Hindi audio (verified
+            or confirmed available), you get a <strong>Play Hindi on Orvix</strong> button.
+            All titles show the source link; unverified titles will need Hindi audio confirmation.
           </p>
         </header>
 
