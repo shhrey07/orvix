@@ -19,6 +19,7 @@ import {
   Globe,
   Sparkles,
   BookOpen,
+  AudioLines,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient, hasSupabaseEnv } from "@/lib/supabase/client";
@@ -29,6 +30,7 @@ const links = [
   { href: "/", label: "Home" },
   { href: "/movie", label: "Movies" },
   { href: "/tv", label: "Series" },
+  { href: "/hindi-dubs", label: "Hindi Dub" },
   { href: "/anime", label: "AniOrvix" },
   { href: "/manga", label: "Manga" },
   { href: "/schedule", label: "Schedule" },
@@ -365,6 +367,7 @@ export function Nav() {
                     {l.label === "Home" && <Clapperboard size={18} />}
                     {l.label === "Movies" && <Film size={18} />}
                     {l.label === "Series" && <Tv size={18} />}
+                    {l.label === "Hindi Dub" && <AudioLines size={18} />}
                     {l.label === "AniOrvix" && <Play size={18} />}
                     {l.label === "Manga" && <BookOpen size={18} />}
                     {l.label === "Schedule" && <Globe size={18} />}

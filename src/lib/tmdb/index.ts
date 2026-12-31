@@ -134,7 +134,7 @@ export const data = {
         catalogGenres(),
       ]);
       return {
-        hero: hero.results.filter((i) => i.backdrop_path).slice(0, 6),
+        hero: tagHindiAudio(hero.results.filter((i) => i.backdrop_path).slice(0, 6)),
         trending: withTrendingSouth(tagHindiAudio(trending.results)),
         popularMovies: tagHindiAudio(popularMovies.results),
         popularTv: tagHindiAudio(popularTv.results),
