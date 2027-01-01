@@ -17,14 +17,14 @@ interface Props {
 }
 
 export function MediaCard({ item, type, variant = "default", size = "default" }: Props) {
-  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   if (!item || !item.id) return null;
 
   const mediaType = type || (item.media_type === "tv" ? "tv" : "movie");
   const title = getTitle(item);
   const year = getYear(item);
-  const poster = IMG.poster(item.poster_path, size === "large" ? "w500" : "w342");
+  const poster = !failed ? IMG.poster(item.poster_path, size === "large" ? "w500" : "w342") : null;
   const rating = item.vote_average && item.vote_average > 0 ? item.vote_average.toFixed(1) : null;
   const href = `/${mediaType}/${item.id}`;
   const isAnime = variant === "anime";
@@ -41,16 +41,14 @@ export function MediaCard({ item, type, variant = "default", size = "default" }:
             src={poster}
             alt={title}
             fill
+            unoptimized
             sizes={
               size === "large"
                 ? "(max-width:640px) 50vw, (max-width:1024px) 28vw, 18vw"
                 : "(max-width:640px) 44vw, (max-width:1024px) 26vw, 15vw"
             }
-            onLoad={() => setLoaded(true)}
-            className={cn(
-              "object-cover transition-all duration-500 ease-out group-hover:scale-105",
-              loaded ? "opacity-100" : "opacity-0"
-            )}
+            onError={() => setFailed(true)}
+            className="object-cover transition-transform duration-500 ease-out group-hover:scale-105"
           />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 bg-[#111113] text-[#8f8f98] p-4">

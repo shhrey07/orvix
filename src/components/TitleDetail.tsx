@@ -23,7 +23,7 @@ export function TitleDetail({
   const showHindi = Boolean(detail.hindiDub) && hindiAvailable === true;
   const showDub = Boolean(detail.dubbed) && hindiAvailable === true;
   const title = getTitle(detail);
-  const backdrop = IMG.backdrop(detail.backdrop_path, "original");
+  const backdrop = IMG.backdrop(detail.backdrop_path, "original") || IMG.poster(detail.poster_path, "w780");
   const poster = IMG.poster(detail.poster_path, "w500");
   const trailer =
     detail.videos?.results?.find((v) => v.site === "YouTube" && (v.type === "Trailer" || v.type === "Teaser")) ||
@@ -46,7 +46,7 @@ export function TitleDetail({
       {/* Backdrop */}
       <div className="relative min-h-[72svh] md:min-h-[80svh] flex items-end overflow-hidden">
         {backdrop && (
-          <Image src={backdrop} alt={title} fill priority sizes="100vw" className="object-cover object-[50%_22%]" />
+          <Image src={backdrop} alt={title} fill priority unoptimized sizes="100vw" className="object-cover object-[50%_22%]" />
         )}
         <div
           className="absolute inset-0 pointer-events-none"
@@ -75,6 +75,7 @@ export function TitleDetail({
                     src={poster}
                     alt={title}
                     fill
+                    unoptimized
                     sizes="(max-width:1024px) 28vw, 22vw"
                     className="object-cover"
                     priority
