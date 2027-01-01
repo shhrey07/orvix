@@ -26,7 +26,6 @@ function initials(name: string) {
 }
 
 function CastCard({ person, index }: { person: CastMember; index: number }) {
-  const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const src = !failed ? IMG.profile(person.profile_path, "w185") : null;
   const card = (
@@ -47,13 +46,10 @@ function CastCard({ person, index }: { person: CastMember; index: number }) {
             src={src}
             alt={person.name}
             fill
+            unoptimized
             sizes="160px"
-            onLoad={() => setLoaded(true)}
             onError={() => setFailed(true)}
-            className={cn(
-              "object-cover object-top transition-all duration-500 ease-out group-hover:scale-105",
-              loaded ? "opacity-100" : "opacity-0"
-            )}
+            className="object-cover object-top transition-transform duration-500 ease-out group-hover:scale-105"
           />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-b from-[#1a1a1d] to-[#111113] p-3 text-center gap-2">

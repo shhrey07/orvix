@@ -119,7 +119,8 @@ export function WatchPlayer({
     }) || "";
   const loadKey = `${src}-${reloadKey}`;
   const title = getTitle(detail);
-  const backdrop = IMG.backdrop(detail.backdrop_path, "w1280");
+  const backdrop = IMG.backdrop(detail.backdrop_path, "w1280") || IMG.poster(detail.poster_path, "w780");
+  const poster = IMG.poster(detail.poster_path, "w500");
   const mediaKey = `${type}:${detail.id}`;
 
   const goFullscreen = () => {
@@ -552,12 +553,18 @@ export function WatchPlayer({
                   src={backdrop}
                   alt=""
                   fill
-                  className="object-cover opacity-40"
+                  unoptimized
+                  className="object-cover opacity-35"
                   sizes="100vw"
                 />
               )}
-              <div className="absolute inset-0 bg-gradient-to-t from-[#060607] via-[#060607]/60 to-[#060607]/40" />
-              <div className="relative z-10 flex flex-col items-center gap-4 max-w-md">
+              <div className="absolute inset-0 bg-gradient-to-t from-[#060607] via-[#060607]/70 to-[#060607]/30" />
+              <div className="relative z-10 flex flex-col items-center gap-5 max-w-md">
+                {poster && (
+                  <div className="relative w-28 sm:w-36 aspect-[2/3] rounded-xl overflow-hidden border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+                    <Image src={poster} alt={title} fill unoptimized className="object-cover" sizes="160px" />
+                  </div>
+                )}
                 <button
                   onClick={() => startPlayback()}
                   className="btn primary h-14 px-8 text-base"
@@ -695,7 +702,7 @@ export function WatchPlayer({
               <div className={cn("grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3", !showEpisodes && "max-h-[340px] overflow-y-auto pr-1")}>
                 {episodes.map((ep) => {
                   const isCurrent = ep.episode_number === episodeNum;
-                  const still = IMG.backdrop(ep.still_path, "w780");
+                  const still = IMG.still(ep.still_path) || IMG.backdrop(ep.still_path, "w780") || poster;
                   return (
                     <button
                       key={ep.id}
@@ -708,11 +715,16 @@ export function WatchPlayer({
                       )}
                     >
                       <div className="relative w-24 aspect-video rounded-lg overflow-hidden bg-[#1a1a1d] shrink-0">
-                        {still && <Image src={still} alt="" fill className="object-cover" sizes="120px" />}
+                        {still ? (
+                          <Image src={still} alt={ep.name || `Episode ${ep.episode_number}`} fill unoptimized className="object-cover" sizes="120px" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-[#8f8f98]">EP {ep.episode_number}</div>
+                        )}
                       </div>
                       <div className="min-w-0">
                         <p className="text-[11px] font-bold text-[#8f8f98]">EP {ep.episode_number}</p>
-                        <p className="text-xs font-semibold text-white line-clamp-1">{ep.name}</p>
+                        <p className="text-xs font-semibold text-white line-clamp-1">{ep.name || `Episode ${ep.episode_number}`}</p>
+                        {ep.runtime ? <p className="text-[10px] text-[#8f8f98] mt-0.5">{ep.runtime} min</p> : null}
                       </div>
                     </button>
                   );
